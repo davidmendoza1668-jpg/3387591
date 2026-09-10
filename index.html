@@ -1,0 +1,3061 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+<title>PokeMMO Berry Toolkit — Calculadora y Gestor de Cultivos</title>
+<meta name="description" content="Calculadora y gestor de farming de bayas para PokeMMO: semillas, costos, riego, ROI y mas." />
+<style>
+/* ============================================================================
+   POKEMMO BERRY TOOLKIT — ESTILOS
+   Paleta: "tierra de cultivo nocturna" — negro-verdoso profundo, acentos de
+   brote (verde), riego (azul), advertencia (ámbar) y marchitamiento (rojo).
+   Tipografía: Space Grotesk (títulos/cifras grandes) + IBM Plex Mono (datos,
+   temporizadores, tablas) + system-ui (texto de cuerpo).
+   ========================================================================= */
+
+@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap");
+
+:root {
+  --bg: #0c100d;
+  --bg-panel: #12160f;
+  --bg-elevated: #191f16;
+  --bg-input: #0f130f;
+  --border: #262e22;
+  --border-soft: #1c2318;
+  --text: #e9efe4;
+  --text-dim: #9caa93;
+  --text-faint: #667060;
+
+  --green: #74c765;
+  --green-dim: #3c5c34;
+  --green-bg: rgba(116, 199, 101, 0.1);
+
+  --amber: #e3a53d;
+  --amber-bg: rgba(227, 165, 61, 0.12);
+
+  --red: #e2604f;
+  --red-bg: rgba(226, 96, 79, 0.12);
+
+  --blue: #55a8d6;
+  --blue-bg: rgba(85, 168, 214, 0.12);
+
+  --purple: #b28dd6;
+
+  --radius-sm: 4px;
+  --radius-md: 10px;
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+::selection {
+  background: var(--green-dim);
+  color: #fff;
+}
+
+a {
+  color: var(--green);
+}
+
+/* ---------- Layout general ---------- */
+#app-shell {
+  display: flex;
+  flex: 1;
+  min-height: 100vh;
+}
+
+/* Sidebar (desktop) */
+#sidebar {
+  width: 232px;
+  flex-shrink: 0;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border-soft);
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+
+.brand {
+  padding: 22px 20px 16px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.brand-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: -0.01em;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.brand-title .leaf {
+  color: var(--green);
+}
+.brand-sub {
+  font-size: 0.72rem;
+  color: var(--text-faint);
+  margin-top: 3px;
+  font-family: var(--font-mono);
+}
+
+nav#tabs {
+  flex: 1;
+  padding: 10px 10px;
+  overflow-y: auto;
+}
+.tab-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 2px;
+  background: transparent;
+  border: none;
+  border-left: 2px solid transparent;
+  color: var(--text-dim);
+  font-size: 0.88rem;
+  font-family: var(--font-body);
+  text-align: left;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.tab-btn:hover {
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+.tab-btn.active {
+  background: var(--green-bg);
+  color: var(--green);
+  border-left-color: var(--green);
+  font-weight: 600;
+}
+.tab-btn .ic {
+  font-size: 1rem;
+  width: 18px;
+  text-align: center;
+}
+
+.sidebar-foot {
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--border-soft);
+  font-size: 0.68rem;
+  color: var(--text-faint);
+  line-height: 1.5;
+}
+.sidebar-foot button {
+  width: 100%;
+  margin-top: 6px;
+}
+
+/* Main content */
+#main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+#topbar {
+  padding: 16px 26px;
+  border-bottom: 1px solid var(--border-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: linear-gradient(180deg, var(--bg-panel), var(--bg));
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+#topbar h1 {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  margin: 0;
+  font-weight: 600;
+}
+#topbar .subtitle {
+  color: var(--text-dim);
+  font-size: 0.82rem;
+  margin-top: 2px;
+}
+#clock {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  text-align: right;
+}
+#clock .date {
+  color: var(--text-faint);
+  font-size: 0.72rem;
+}
+
+#content {
+  flex: 1;
+  padding: 22px 26px 90px;
+  max-width: 1280px;
+  width: 100%;
+}
+
+/* ---------- Componentes genéricos ---------- */
+.card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+.card.accent-green {
+  border-left-color: var(--green);
+}
+.card.accent-amber {
+  border-left-color: var(--amber);
+}
+.card.accent-red {
+  border-left-color: var(--red);
+}
+.card.accent-blue {
+  border-left-color: var(--blue);
+}
+.card h2,
+.card h3 {
+  margin-top: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+.card h2 {
+  font-size: 1.05rem;
+}
+.card h3 {
+  font-size: 0.92rem;
+  color: var(--text-dim);
+}
+
+.grid {
+  display: grid;
+  gap: 14px;
+}
+.grid.cols-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+.grid.cols-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+.grid.cols-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+@media (max-width: 900px) {
+  .grid.cols-2,
+  .grid.cols-3,
+  .grid.cols-4 {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 560px) {
+  .grid.cols-2,
+  .grid.cols-3,
+  .grid.cols-4 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.stat {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+}
+.stat .label {
+  font-size: 0.72rem;
+  color: var(--text-faint);
+  margin-bottom: 4px;
+}
+.stat .value {
+  font-family: var(--font-mono);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.stat .value.small {
+  font-size: 1rem;
+}
+.stat.pos .value {
+  color: var(--green);
+}
+.stat.neg .value {
+  color: var(--red);
+}
+.stat.info .value {
+  color: var(--blue);
+}
+.stat.warn .value {
+  color: var(--amber);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+th,
+td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-soft);
+}
+th {
+  color: var(--text-faint);
+  font-weight: 600;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+th:hover {
+  color: var(--green);
+}
+td.num,
+th.num {
+  font-family: var(--font-mono);
+  text-align: right;
+}
+tr:hover td {
+  background: var(--bg-elevated);
+}
+
+input,
+select,
+button {
+  font-family: var(--font-body);
+  font-size: 0.86rem;
+}
+input[type="text"],
+input[type="number"],
+input[type="time"],
+input[type="datetime-local"],
+select {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  width: 100%;
+}
+input:focus,
+select:focus,
+button:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+  border-color: var(--green);
+}
+label {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--text-dim);
+  margin-bottom: 5px;
+}
+.field {
+  margin-bottom: 12px;
+}
+
+button {
+  cursor: pointer;
+  background: var(--bg-elevated);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  transition: border-color 0.12s ease, color 0.12s ease;
+}
+button:hover {
+  border-color: var(--green);
+  color: var(--green);
+}
+button.primary {
+  background: var(--green);
+  color: #0c1409;
+  border-color: var(--green);
+  font-weight: 600;
+}
+button.primary:hover {
+  background: #86d777;
+  color: #0c1409;
+}
+button.danger {
+  border-color: var(--red);
+  color: var(--red);
+}
+button.danger:hover {
+  background: var(--red-bg);
+}
+button.ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-dim);
+}
+button.small {
+  padding: 4px 9px;
+  font-size: 0.75rem;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-family: var(--font-mono);
+  padding: 2px 7px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+}
+.tag.green {
+  color: var(--green);
+  border-color: var(--green-dim);
+  background: var(--green-bg);
+}
+.tag.amber {
+  color: var(--amber);
+  border-color: var(--amber);
+  background: var(--amber-bg);
+}
+.tag.red {
+  color: var(--red);
+  border-color: var(--red);
+  background: var(--red-bg);
+}
+.tag.blue {
+  color: var(--blue);
+  border-color: var(--blue);
+  background: var(--blue-bg);
+}
+
+.notice {
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: 0.8rem;
+  border: 1px solid var(--border);
+  margin-bottom: 14px;
+  line-height: 1.5;
+}
+.notice.warn {
+  border-color: var(--amber);
+  background: var(--amber-bg);
+  color: #f1cf98;
+}
+.notice.info {
+  border-color: var(--blue);
+  background: var(--blue-bg);
+  color: #b9dcef;
+}
+
+.countdown-overdue {
+  color: var(--amber) !important;
+}
+
+.unconfirmed {
+  color: var(--amber);
+  font-style: italic;
+}
+.unconfirmed::before {
+  content: "⚠ ";
+}
+
+.muted {
+  color: var(--text-faint);
+}
+.mono {
+  font-family: var(--font-mono);
+}
+
+hr.sep {
+  border: none;
+  border-top: 1px solid var(--border-soft);
+  margin: 16px 0;
+}
+
+/* ---------- Buscador de bayas ---------- */
+.berry-search {
+  position: relative;
+  margin-bottom: 16px;
+}
+.berry-search input {
+  font-size: 0.95rem;
+  padding: 11px 14px;
+}
+.berry-results {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  max-height: 320px;
+  overflow-y: auto;
+  z-index: 20;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+.berry-result-item {
+  padding: 9px 14px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+}
+.berry-result-item:hover {
+  background: var(--green-bg);
+  color: var(--green);
+}
+
+.berry-chip-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.berry-chip {
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  font-size: 0.74rem;
+  cursor: pointer;
+  color: var(--text-dim);
+  background: var(--bg-elevated);
+}
+.berry-chip:hover,
+.berry-chip.active {
+  color: var(--green);
+  border-color: var(--green-dim);
+}
+
+/* ---------- Flavor bar visual ---------- */
+.flavor-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  margin-bottom: 5px;
+}
+.flavor-row .flabel {
+  width: 64px;
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+.flavor-bar-track {
+  flex: 1;
+  height: 8px;
+  background: var(--bg-input);
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+}
+.flavor-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--amber), var(--red));
+}
+.flavor-row .fval {
+  width: 20px;
+  text-align: right;
+  font-family: var(--font-mono);
+  color: var(--text-faint);
+}
+
+/* ---------- Timeline de riego ---------- */
+.timeline {
+  position: relative;
+  padding-left: 26px;
+}
+.timeline::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: var(--border);
+}
+.tl-event {
+  position: relative;
+  padding-bottom: 20px;
+}
+.tl-event::before {
+  content: "";
+  position: absolute;
+  left: -22px;
+  top: 3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--border);
+  border: 2px solid var(--bg-panel);
+}
+.tl-event.done::before {
+  background: var(--green);
+}
+.tl-event.next::before {
+  background: var(--amber);
+  box-shadow: 0 0 0 4px var(--amber-bg);
+}
+.tl-event .tl-label {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+.tl-event .tl-time {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--text-dim);
+}
+.tl-event .tl-countdown {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  margin-top: 2px;
+}
+
+/* ---------- Sesiones de farming ---------- */
+.session-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  margin-bottom: 14px;
+}
+.session-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.session-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--text);
+  font-family: var(--font-display);
+}
+.session-head .meta {
+  font-size: 0.76rem;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+}
+
+/* ---------- Alerts / status pills ---------- */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.status-pill.green {
+  background: var(--green-bg);
+  color: var(--green);
+}
+.status-pill.amber {
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+.status-pill.red {
+  background: var(--red-bg);
+  color: var(--red);
+}
+.status-pill.blue {
+  background: var(--blue-bg);
+  color: var(--blue);
+}
+
+/* ---------- Charts ---------- */
+canvas.chart {
+  width: 100%;
+  height: 220px;
+  background: var(--bg-elevated);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-soft);
+}
+
+/* ---------- Comparador ---------- */
+.compare-slot {
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-faint);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.compare-slot.filled {
+  border-style: solid;
+  justify-content: space-between;
+  color: var(--text);
+}
+
+/* ---------- Modal ---------- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 20px;
+}
+.modal {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 22px;
+  max-width: 480px;
+  width: 100%;
+  max-height: 86vh;
+  overflow-y: auto;
+}
+.modal h2 {
+  margin-top: 0;
+  font-family: var(--font-display);
+}
+
+/* ---------- Toast ---------- */
+#toast-holder {
+  position: fixed;
+  bottom: 18px;
+  right: 18px;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.toast {
+  background: var(--bg-elevated);
+  border: 1px solid var(--green-dim);
+  color: var(--text);
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  animation: toast-in 0.18s ease;
+}
+@keyframes toast-in {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* ---------- Mobile bottom nav ---------- */
+#mobile-tabs {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  #sidebar {
+    display: none;
+  }
+  #content {
+    padding: 16px 14px 100px;
+  }
+  #topbar {
+    padding: 14px 16px;
+  }
+  #mobile-tabs {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--bg-panel);
+    border-top: 1px solid var(--border-soft);
+    z-index: 50;
+    overflow-x: auto;
+  }
+  #mobile-tabs .tab-btn {
+    flex-direction: column;
+    flex: 1;
+    min-width: 68px;
+    border-left: none;
+    border-top: 2px solid transparent;
+    border-radius: 0;
+    align-items: center;
+    font-size: 0.62rem;
+    padding: 8px 4px 6px;
+    gap: 3px;
+  }
+  #mobile-tabs .tab-btn.active {
+    border-top-color: var(--green);
+    border-left: none;
+  }
+  #mobile-tabs .tab-btn .ic {
+    font-size: 1.15rem;
+  }
+}
+
+.scroll-x {
+  overflow-x: auto;
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 980px) {
+  .two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+.combo-option {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  font-size: 0.83rem;
+}
+.combo-option:hover {
+  border-color: var(--green-dim);
+}
+.combo-option.selected {
+  border-color: var(--green);
+  background: var(--green-bg);
+}
+.combo-option .combo-badge {
+  float: right;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-faint);
+}
+
+.progress-track {
+  height: 6px;
+  border-radius: 4px;
+  background: var(--bg-input);
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+}
+.progress-fill {
+  height: 100%;
+}
+
+footer.app-footer {
+  text-align: center;
+  padding: 20px;
+  color: var(--text-faint);
+  font-size: 0.72rem;
+}
+
+</style>
+</head>
+<body>
+  <div id="app"></div>
+
+<script>
+/* ============================================================================
+   POKEMMO BERRY FARMING TOOLKIT — BASE DE DATOS
+   ============================================================================
+   Fuentes investigadas (septiembre 2026):
+   - PokeMMO Wiki (ShoutWiki), páginas "Berry" y "Seed" — comunidad oficial
+     enlazada desde el juego. https://pokemmo.shoutwiki.com/wiki/Berry
+     https://pokemmo.shoutwiki.com/wiki/Seed
+   - PokeMMO Wiki (Fandom, réplica/paralela de la anterior)
+     https://pokemmo.fandom.com/wiki/Berry  /wiki/Berries  /wiki/Seed /wiki/Seeds
+   - Foro oficial PokeMMO, hilo "The Berry Farming Guide" (Guide Tavern)
+   - Foro oficial PokeMMO, hilo "[Berry Guide] Watering Guide"
+   - Herramienta comunitaria TreeSpoons (treespoons.org), que cita
+     explícitamente la mecánica de riego probada por "AvocadoSoju's guide"
+     para bayas de 16h y 20h de crecimiento.
+
+   REGLA DE ORO CONFIRMADA (coincide en las 3 fuentes wiki):
+   - Cada parcela admite hasta 3 semillas.
+   - Semilla "Plain" (normal) vale 1 punto de su sabor.
+   - Semilla "Very" (muy) vale 2 puntos de su sabor.
+   - La baya que crece depende de la suma de puntos por sabor de las
+     semillas plantadas. Esa suma debe igualar exactamente el "vector de
+     sabor" de la baya (ver campo `flavors` de cada baya abajo).
+   - Al extraer semillas de una baya con la Herramienta de Extracción
+     (Harvesting Tool), esa baya puede devolver semilla Plain de cualquier
+     sabor con valor >=1, y semilla Very de cualquier sabor con valor >=2.
+     (Esta regla se deriva y coincide exactamente con las listas de
+     "Harvest from" de la página Seed del wiki para las 10 semillas.)
+
+   LO QUE **NO** ESTÁ CONFIRMADO Y SE MARCA EXPLÍCITAMENTE:
+   - Las probabilidades exactas de obtener semilla Plain vs Very al
+     extraer (el wiki solo dice "tiene una probabilidad", sin número).
+   - Los intervalos de riego exactos para bayas con tiempos de
+     crecimiento distintos de 16h y 20h (42h, 44h, 67h). Se ofrece un
+     modelo generalizado extrapolado a partir de la mecánica confirmada
+     (ver WATERING_MODEL_NOTES en engine.js) y se marca como estimado.
+   - Precios de mercado (GTL) de bayas y semillas: cambian constantemente
+     y deben ser introducidos por el usuario. Solo se precarga el precio
+     oficial y fijo de la Herramienta de Extracción ($350 en tienda NPC)
+     y su precio de reventa a NPC ($175), confirmados por el wiki.
+   ========================================================================= */
+
+const FLAVORS = ["spicy", "dry", "sweet", "bitter", "sour"];
+
+const FLAVOR_LABELS_ES = {
+  spicy: "Picante",
+  dry: "Seco",
+  sweet: "Dulce",
+  bitter: "Amargo",
+  sour: "Ácido",
+};
+
+// Precio oficial confirmado (tienda NPC). Costo de reventa a NPC también confirmado.
+const HARVESTING_TOOL_DEFAULT_PRICE = 350;
+const HARVESTING_TOOL_DEFAULT_SELL = 175;
+
+// Tiempo de marchitamiento confirmado igual para TODAS las bayas.
+const WILT_HOURS_CONFIRMED = 8;
+
+/* Las 10 semillas. flavor = sabor asociado, value = puntos que aporta. */
+const SEEDS = [
+  { id: "plain_spicy", flavor: "spicy", type: "plain", value: 1, nameEs: "Semilla Picante Normal", nameEn: "Plain Spicy Seed" },
+  { id: "very_spicy", flavor: "spicy", type: "very", value: 2, nameEs: "Semilla Muy Picante", nameEn: "Very Spicy Seed" },
+  { id: "plain_dry", flavor: "dry", type: "plain", value: 1, nameEs: "Semilla Seca Normal", nameEn: "Plain Dry Seed" },
+  { id: "very_dry", flavor: "dry", type: "very", value: 2, nameEs: "Semilla Muy Seca", nameEn: "Very Dry Seed" },
+  { id: "plain_sweet", flavor: "sweet", type: "plain", value: 1, nameEs: "Semilla Dulce Normal", nameEn: "Plain Sweet Seed" },
+  { id: "very_sweet", flavor: "sweet", type: "very", value: 2, nameEs: "Semilla Muy Dulce", nameEn: "Very Sweet Seed" },
+  { id: "plain_bitter", flavor: "bitter", type: "plain", value: 1, nameEs: "Semilla Amarga Normal", nameEn: "Plain Bitter Seed" },
+  { id: "very_bitter", flavor: "bitter", type: "very", value: 2, nameEs: "Semilla Muy Amarga", nameEn: "Very Bitter Seed" },
+  { id: "plain_sour", flavor: "sour", type: "plain", value: 1, nameEs: "Semilla Ácida Normal", nameEn: "Plain Sour Seed" },
+  { id: "very_sour", flavor: "sour", type: "very", value: 2, nameEs: "Semilla Muy Ácida", nameEn: "Very Sour Seed" },
+];
+
+function seedId(flavor, type) {
+  return type + "_" + flavor;
+}
+function getSeed(flavor, type) {
+  return SEEDS.find((s) => s.id === seedId(flavor, type));
+}
+
+/* ----------------------------------------------------------------------
+   64 BAYAS — tabla extraída y contrastada de PokeMMO Wiki (ShoutWiki),
+   tabla "Berries in PokeMMO" (consultada 08-09-2026), cruzada con la
+   página "Seed" (misma wiki) y con Fandom (réplica). Los tres coinciden.
+   flavors: puntos requeridos por sabor (0 = no participa).
+   yield: [min, max] bayas por parcela. growth: horas de crecimiento.
+   ---------------------------------------------------------------------- */
+const BERRIES = [
+  { id: "cheri", nameEn: "Cheri Berry", nameEs: "Baya Cheri", effect: "Cura parálisis", flavors: { spicy: 3 }, yieldMin: 3, yieldMax: 6, growth: 16 },
+  { id: "chesto", nameEn: "Chesto Berry", nameEs: "Baya Chesto", effect: "Cura sueño", flavors: { dry: 3 }, yieldMin: 3, yieldMax: 6, growth: 16 },
+  { id: "pecha", nameEn: "Pecha Berry", nameEs: "Baya Pecha", effect: "Cura veneno", flavors: { sweet: 3 }, yieldMin: 3, yieldMax: 6, growth: 16 },
+  { id: "rawst", nameEn: "Rawst Berry", nameEs: "Baya Rawst", effect: "Cura quemadura", flavors: { bitter: 3 }, yieldMin: 3, yieldMax: 6, growth: 16 },
+  { id: "aspear", nameEn: "Aspear Berry", nameEs: "Baya Aspear", effect: "Cura congelación", flavors: { sour: 3 }, yieldMin: 3, yieldMax: 6, growth: 16 },
+  { id: "leppa", nameEn: "Leppa Berry", nameEs: "Baya Leppa", effect: "Restaura 10 PP", flavors: { spicy: 2, sweet: 1, bitter: 1 }, yieldMin: 5, yieldMax: 7, growth: 20 },
+  { id: "oran", nameEn: "Oran Berry", nameEs: "Baya Oran", effect: "Restaura 10 PS", flavors: { dry: 1, bitter: 1, sour: 1 }, yieldMin: 3, yieldMax: 6, growth: 16 },
+  { id: "persim", nameEn: "Persim Berry", nameEs: "Baya Persim", effect: "Cura confusión", flavors: { spicy: 1, dry: 1, sweet: 1 }, yieldMin: 3, yieldMax: 6, growth: 16 },
+  { id: "lum", nameEn: "Lum Berry", nameEs: "Baya Zanama", effect: "Cura cualquier estado", flavors: { spicy: 2, dry: 2, sweet: 2 }, yieldMin: 7, yieldMax: 10, growth: 44 },
+  { id: "sitrus", nameEn: "Sitrus Berry", nameEs: "Baya Zidra", effect: "Restaura 1/4 PS", flavors: { sweet: 2, bitter: 2, sour: 2 }, yieldMin: 7, yieldMax: 10, growth: 44 },
+  { id: "figy", nameEn: "Figy Berry", nameEs: "Baya Higo", effect: "Restaura 1/2 PS (confunde, sube ATQ si le gusta lo picante)", flavors: { spicy: 4 }, yieldMin: 4, yieldMax: 7, growth: 20 },
+  { id: "wiki", nameEn: "Wiki Berry", nameEs: "Baya Wiki", effect: "Restaura 1/2 PS (confunde, sube ATQ ESP si le gusta lo seco)", flavors: { dry: 4 }, yieldMin: 4, yieldMax: 7, growth: 20 },
+  { id: "mago", nameEn: "Mago Berry", nameEs: "Baya Mago", effect: "Restaura 1/2 PS (confunde, sube VEL si le gusta lo dulce)", flavors: { sweet: 4 }, yieldMin: 4, yieldMax: 7, growth: 20 },
+  { id: "aguav", nameEn: "Aguav Berry", nameEs: "Baya Aguav", effect: "Restaura 1/2 PS (confunde, sube DEF ESP si le gusta lo amargo)", flavors: { bitter: 4 }, yieldMin: 4, yieldMax: 7, growth: 20 },
+  { id: "iapapa", nameEn: "Iapapa Berry", nameEs: "Baya Iapapa", effect: "Restaura 1/2 PS (confunde, sube DEF si le gusta lo ácido)", flavors: { sour: 4 }, yieldMin: 4, yieldMax: 7, growth: 20 },
+  { id: "razz", nameEn: "Razz Berry", nameEs: "Baya Razz", effect: "Ingrediente de Pokébloque", flavors: { spicy: 1, dry: 2 }, yieldMin: 3, yieldMax: 6, growth: 16 },
+  { id: "bluk", nameEn: "Bluk Berry", nameEs: "Baya Bluk", effect: "Ingrediente de Pokébloque", flavors: { dry: 1, sweet: 2 }, yieldMin: 3, yieldMax: 6, growth: 16 },
+  { id: "nanab", nameEn: "Nanab Berry", nameEs: "Baya Nanab", effect: "Ingrediente de Pokébloque", flavors: { sweet: 2, bitter: 1 }, yieldMin: 3, yieldMax: 6, growth: 16 },
+  { id: "wepear", nameEn: "Wepear Berry", nameEs: "Baya Wepear", effect: "Ingrediente de Pokébloque", flavors: { bitter: 1, sour: 2 }, yieldMin: 3, yieldMax: 6, growth: 16 },
+  { id: "pinap", nameEn: "Pinap Berry", nameEs: "Baya Pinap", effect: "Ingrediente de Pokébloque", flavors: { spicy: 1, sour: 2 }, yieldMin: 3, yieldMax: 6, growth: 16 },
+  { id: "pomeg", nameEn: "Pomeg Berry", nameEs: "Baya Pomeg", effect: "Quita 10 PE de PS, sube felicidad", flavors: { spicy: 3, bitter: 1 }, yieldMin: 7, yieldMax: 9, growth: 44 },
+  { id: "kelpsy", nameEn: "Kelpsy Berry", nameEs: "Baya Kelpsy", effect: "Quita 10 PE de ATQ, sube felicidad", flavors: { dry: 3, sour: 1 }, yieldMin: 7, yieldMax: 9, growth: 44 },
+  { id: "qualot", nameEn: "Qualot Berry", nameEs: "Baya Qualot", effect: "Quita 10 PE de DEF, sube felicidad", flavors: { spicy: 1, sweet: 3 }, yieldMin: 7, yieldMax: 9, growth: 44 },
+  { id: "hondew", nameEn: "Hondew Berry", nameEs: "Baya Hondew", effect: "Quita 10 PE de ATQ ESP, sube felicidad", flavors: { dry: 1, bitter: 3 }, yieldMin: 7, yieldMax: 9, growth: 44 },
+  { id: "grepa", nameEn: "Grepa Berry", nameEs: "Baya Grepa", effect: "Quita 10 PE de DEF ESP, sube felicidad", flavors: { sweet: 1, sour: 3 }, yieldMin: 7, yieldMax: 9, growth: 44 },
+  { id: "tamato", nameEn: "Tamato Berry", nameEs: "Baya Tamato", effect: "Quita 10 PE de VEL, sube felicidad", flavors: { spicy: 3, dry: 1 }, yieldMin: 7, yieldMax: 9, growth: 44 },
+  { id: "cornn", nameEn: "Cornn Berry", nameEs: "Baya Cornn", effect: "Ingrediente de Pokébloque", flavors: { dry: 3, sweet: 1 }, yieldMin: 4, yieldMax: 7, growth: 20 },
+  { id: "magost", nameEn: "Magost Berry", nameEs: "Baya Magost", effect: "Ingrediente de Pokébloque", flavors: { sweet: 3, bitter: 1 }, yieldMin: 4, yieldMax: 7, growth: 20 },
+  { id: "rabuta", nameEn: "Rabuta Berry", nameEs: "Baya Rabuta", effect: "Ingrediente de Pokébloque", flavors: { bitter: 3, sour: 1 }, yieldMin: 4, yieldMax: 7, growth: 20 },
+  { id: "nomel", nameEn: "Nomel Berry", nameEs: "Baya Nomel", effect: "Ingrediente de Pokébloque", flavors: { spicy: 1, sour: 3 }, yieldMin: 4, yieldMax: 7, growth: 20 },
+  { id: "spelon", nameEn: "Spelon Berry", nameEs: "Baya Spelon", effect: "Ingrediente de Pokébloque", flavors: { spicy: 4, dry: 1 }, yieldMin: 7, yieldMax: 9, growth: 42 },
+  { id: "pamtre", nameEn: "Pamtre Berry", nameEs: "Baya Pamtre", effect: "Ingrediente de Pokébloque", flavors: { dry: 4, sweet: 1 }, yieldMin: 7, yieldMax: 9, growth: 42 },
+  { id: "watmel", nameEn: "Watmel Berry", nameEs: "Baya Watmel", effect: "Ingrediente de Pokébloque", flavors: { sweet: 4, bitter: 1 }, yieldMin: 7, yieldMax: 9, growth: 42 },
+  { id: "durin", nameEn: "Durin Berry", nameEs: "Baya Durin", effect: "Ingrediente de Pokébloque", flavors: { bitter: 4, sour: 1 }, yieldMin: 7, yieldMax: 9, growth: 42 },
+  { id: "belue", nameEn: "Belue Berry", nameEs: "Baya Belue", effect: "Ingrediente de Pokébloque", flavors: { spicy: 1, sour: 4 }, yieldMin: 7, yieldMax: 9, growth: 42 },
+  { id: "occa", nameEn: "Occa Berry", nameEs: "Baya Occa", effect: "Debilita un golpe Fuego súper efectivo", flavors: { spicy: 3, sweet: 2 }, yieldMin: 7, yieldMax: 9, growth: 42 },
+  { id: "passho", nameEn: "Passho Berry", nameEs: "Baya Passho", effect: "Debilita un golpe Agua súper efectivo", flavors: { dry: 3, bitter: 2 }, yieldMin: 7, yieldMax: 9, growth: 42 },
+  { id: "wacan", nameEn: "Wacan Berry", nameEs: "Baya Wacan", effect: "Debilita un golpe Eléctrico súper efectivo", flavors: { sweet: 3, sour: 2 }, yieldMin: 7, yieldMax: 9, growth: 42 },
+  { id: "rindo", nameEn: "Rindo Berry", nameEs: "Baya Rindo", effect: "Debilita un golpe Planta súper efectivo", flavors: { spicy: 2, bitter: 3 }, yieldMin: 7, yieldMax: 9, growth: 42 },
+  { id: "yache", nameEn: "Yache Berry", nameEs: "Baya Yache", effect: "Debilita un golpe Hielo súper efectivo", flavors: { dry: 2, sour: 3 }, yieldMin: 7, yieldMax: 9, growth: 42 },
+  { id: "chople", nameEn: "Chople Berry", nameEs: "Baya Chople", effect: "Debilita un golpe Lucha súper efectivo", flavors: { spicy: 3, bitter: 2 }, yieldMin: 7, yieldMax: 9, growth: 42 },
+  { id: "kebia", nameEn: "Kebia Berry", nameEs: "Baya Kebia", effect: "Debilita un golpe Veneno súper efectivo", flavors: { dry: 3, sour: 2 }, yieldMin: 7, yieldMax: 9, growth: 42 },
+  { id: "shuca", nameEn: "Shuca Berry", nameEs: "Baya Shuca", effect: "Debilita un golpe Tierra súper efectivo", flavors: { spicy: 2, sweet: 3 }, yieldMin: 7, yieldMax: 9, growth: 42 },
+  { id: "coba", nameEn: "Coba Berry", nameEs: "Baya Coba", effect: "Debilita un golpe Volador súper efectivo", flavors: { dry: 2, bitter: 3 }, yieldMin: 7, yieldMax: 9, growth: 42 },
+  { id: "payapa", nameEn: "Payapa Berry", nameEs: "Baya Payapa", effect: "Debilita un golpe Psíquico súper efectivo", flavors: { sweet: 2, sour: 3 }, yieldMin: 7, yieldMax: 9, growth: 42 },
+  { id: "tanga", nameEn: "Tanga Berry", nameEs: "Baya Tanga", effect: "Debilita un golpe Bicho súper efectivo", flavors: { spicy: 3, sour: 2 }, yieldMin: 7, yieldMax: 9, growth: 42 },
+  { id: "charti", nameEn: "Charti Berry", nameEs: "Baya Charti", effect: "Debilita un golpe Roca súper efectivo", flavors: { spicy: 2, dry: 3 }, yieldMin: 7, yieldMax: 9, growth: 42 },
+  { id: "kasib", nameEn: "Kasib Berry", nameEs: "Baya Kasib", effect: "Debilita un golpe Fantasma súper efectivo", flavors: { dry: 2, sweet: 3 }, yieldMin: 7, yieldMax: 9, growth: 42 },
+  { id: "haban", nameEn: "Haban Berry", nameEs: "Baya Haban", effect: "Debilita un golpe Dragón súper efectivo", flavors: { sweet: 2, bitter: 3 }, yieldMin: 7, yieldMax: 9, growth: 42 },
+  { id: "colbur", nameEn: "Colbur Berry", nameEs: "Baya Colbur", effect: "Debilita un golpe Siniestro súper efectivo", flavors: { spicy: 2, sour: 3 }, yieldMin: 7, yieldMax: 9, growth: 42 },
+  { id: "babiri", nameEn: "Babiri Berry", nameEs: "Baya Babiri", effect: "Debilita un golpe Acero súper efectivo", flavors: { spicy: 3, dry: 2 }, yieldMin: 7, yieldMax: 9, growth: 42 },
+  { id: "chilan", nameEn: "Chilan Berry", nameEs: "Baya Chilan", effect: "Debilita un golpe Normal", flavors: { dry: 3, sweet: 2 }, yieldMin: 7, yieldMax: 9, growth: 42 },
+  { id: "liechi", nameEn: "Liechi Berry", nameEs: "Baya Liechi", effect: "En apuros, sube ATQ", flavors: { spicy: 2, dry: 1, sweet: 2 }, yieldMin: 10, yieldMax: 13, growth: 67 },
+  { id: "ganlon", nameEn: "Ganlon Berry", nameEs: "Baya Ganlon", effect: "En apuros, sube DEF", flavors: { dry: 2, sweet: 1, bitter: 2 }, yieldMin: 10, yieldMax: 13, growth: 67 },
+  { id: "salac", nameEn: "Salac Berry", nameEs: "Baya Salac", effect: "En apuros, sube VEL", flavors: { sweet: 2, bitter: 1, sour: 2 }, yieldMin: 10, yieldMax: 13, growth: 67 },
+  { id: "petaya", nameEn: "Petaya Berry", nameEs: "Baya Petaya", effect: "En apuros, sube ATQ ESP", flavors: { spicy: 2, bitter: 2, sour: 1 }, yieldMin: 10, yieldMax: 13, growth: 67 },
+  { id: "apicot", nameEn: "Apicot Berry", nameEs: "Baya Apicot", effect: "En apuros, sube DEF ESP", flavors: { spicy: 1, dry: 2, sour: 2 }, yieldMin: 10, yieldMax: 13, growth: 67 },
+  { id: "lansat", nameEn: "Lansat Berry", nameEs: "Baya Lansat", effect: "En apuros, sube ratio de golpe crítico", flavors: { spicy: 2, sweet: 2, sour: 2 }, yieldMin: 11, yieldMax: 13, growth: 67 },
+  { id: "starf", nameEn: "Starf Berry", nameEs: "Baya Starf", effect: "En apuros, sube una estadística al azar", flavors: { dry: 2, sweet: 2, bitter: 2 }, yieldMin: 11, yieldMax: 13, growth: 67 },
+  { id: "enigma", nameEn: "Enigma Berry", nameEs: "Baya Enigma", effect: "Restaura PS si recibe un golpe súper efectivo", flavors: { spicy: 4, dry: 2 }, yieldMin: 7, yieldMax: 10, growth: 42 },
+  { id: "micle", nameEn: "Micle Berry", nameEs: "Baya Micle", effect: "En apuros, sube precisión una vez", flavors: { dry: 4, sweet: 2 }, yieldMin: 7, yieldMax: 10, growth: 44 },
+  { id: "custap", nameEn: "Custap Berry", nameEs: "Baya Custap", effect: "En apuros, actúa primero una vez", flavors: { sweet: 4, bitter: 2 }, yieldMin: 7, yieldMax: 10, growth: 44 },
+  { id: "jaboca", nameEn: "Jaboca Berry", nameEs: "Baya Jaboca", effect: "Daña al atacante físico que la active", flavors: { bitter: 4, sour: 2 }, yieldMin: 7, yieldMax: 10, growth: 44 },
+  { id: "rowap", nameEn: "Rowap Berry", nameEs: "Baya Rowap", effect: "Daña al atacante especial que la active", flavors: { spicy: 2, sour: 4 }, yieldMin: 7, yieldMax: 10, growth: 44 },
+];
+
+// Utilidad de acceso rápido
+const BERRY_BY_ID = Object.fromEntries(BERRIES.map((b) => [b.id, b]));
+
+</script>
+<script>
+/* ============================================================================
+   MOTOR DE CÁLCULO
+   ========================================================================= */
+
+/* ---------- 1. COMBINACIONES DE SEMILLAS -------------------------------- */
+/**
+ * Descompone un valor de sabor (1-4 confirmado en los datos) en combinaciones
+ * de semillas Plain(1)/Very(2) para ese sabor. Devuelve todas las
+ * descomposiciones posibles (no solo la mínima), porque el juego permite
+ * cualquier combinación cuya suma sea exacta.
+ */
+function decomposeFlavorValue(value) {
+  const options = [];
+  for (let very = 0; very <= Math.floor(value / 2); very++) {
+    const plain = value - very * 2;
+    options.push({ very, plain, seeds: very + plain });
+  }
+  return options;
+}
+
+/**
+ * Devuelve TODAS las combinaciones válidas de semillas para plantar una baya,
+ * respetando el límite de 3 semillas por parcela. Cada combinación es una
+ * lista de { flavor, type, count }.
+ */
+function getSeedCombos(berry) {
+  const flavorEntries = Object.entries(berry.flavors).filter(([, v]) => v > 0);
+  const perFlavorOptions = flavorEntries.map(([flavor, value]) =>
+    decomposeFlavorValue(value).map((d) => ({ flavor, ...d }))
+  );
+
+  // Producto cartesiano de las opciones de cada sabor
+  let combos = [[]];
+  for (const options of perFlavorOptions) {
+    const next = [];
+    for (const partial of combos) {
+      for (const opt of options) {
+        next.push([...partial, opt]);
+      }
+    }
+    combos = next;
+  }
+
+  // Filtrar por límite de 3 semillas por parcela y transformar a formato final
+  const valid = combos
+    .map((combo) => {
+      const totalSeeds = combo.reduce((s, c) => s + c.seeds, 0);
+      const seeds = [];
+      for (const c of combo) {
+        if (c.very > 0) seeds.push({ flavor: c.flavor, type: "very", count: c.very });
+        if (c.plain > 0) seeds.push({ flavor: c.flavor, type: "plain", count: c.plain });
+      }
+      return { seeds, totalSeeds };
+    })
+    .filter((c) => c.totalSeeds <= 3 && c.totalSeeds > 0);
+
+  // Ordenar: menor número de semillas primero (la "recomendada" suele ser la
+  // que usa semillas Very, más eficiente); quitar duplicados
+  const seen = new Set();
+  const dedup = [];
+  for (const c of valid.sort((a, b) => a.totalSeeds - b.totalSeeds)) {
+    const key = c.seeds
+      .map((s) => `${s.flavor}:${s.type}:${s.count}`)
+      .sort()
+      .join("|");
+    if (!seen.has(key)) {
+      seen.add(key);
+      dedup.push(c);
+    }
+  }
+  return dedup;
+}
+
+/** Formatea una combinación de semillas a texto legible en español */
+function comboToText(combo) {
+  return combo.seeds
+    .map((s) => {
+      const seedDef = getSeed(s.flavor, s.type);
+      const label = `${s.type === "very" ? "Muy " : "Normal "}${FLAVOR_LABELS_ES[s.flavor]}`;
+      return `${s.count}× ${label} (${seedDef.nameEn})`;
+    })
+    .join(" + ");
+}
+
+/** Qué semillas puede devolver una baya al extraerla (derivado del vector de sabor) */
+function getHarvestableSeeds(berry) {
+  const result = [];
+  for (const [flavor, value] of Object.entries(berry.flavors)) {
+    if (value >= 1) result.push({ flavor, type: "plain" });
+    if (value >= 2) result.push({ flavor, type: "very" });
+  }
+  return result;
+}
+
+/* ---------- 2. INVENTARIO DE SEMILLAS ----------------------------------- */
+/**
+ * Dado un inventario {seedId: cantidad} y una baya, calcula para cada combo
+ * cuántas veces se puede plantar (limitado por la semilla más escasa),
+ * y cuál es el mejor combo posible con lo que hay.
+ */
+function evaluateBerryWithInventory(berry, inventory) {
+  const combos = getSeedCombos(berry);
+  const evaluated = combos.map((combo) => {
+    let maxPlots = Infinity;
+    const details = combo.seeds.map((s) => {
+      const sid = seedId(s.flavor, s.type);
+      const have = inventory[sid] || 0;
+      const possiblePlots = Math.floor(have / s.count);
+      maxPlots = Math.min(maxPlots, possiblePlots);
+      return { ...s, seedIdRef: sid, have, neededPerPlot: s.count };
+    });
+    if (!isFinite(maxPlots)) maxPlots = 0;
+    return { combo, details, maxPlots };
+  });
+  evaluated.sort((a, b) => b.maxPlots - a.maxPlots);
+  const best = evaluated[0];
+  return {
+    berry,
+    combos: evaluated,
+    bestPlots: best ? best.maxPlots : 0,
+    canPlantAtLeastOnce: best ? best.maxPlots > 0 : false,
+  };
+}
+
+/** Para todas las bayas, cuáles se pueden cultivar ahora mismo con el inventario dado */
+function findPlantableBerries(inventory) {
+  return BERRIES.map((b) => evaluateBerryWithInventory(b, inventory))
+    .filter((r) => r.canPlantAtLeastOnce)
+    .sort((a, b) => b.bestPlots - a.bestPlots);
+}
+
+/* ---------- 3. MODELO DE RIEGO ------------------------------------------ */
+/*
+  WATERING_MODEL_NOTES:
+  Mecánica CONFIRMADA (PokeMMO Wiki + foro + guía comunitaria AvocadoSoju,
+  replicada en la herramienta TreeSpoons) para bayas de 16h y 20h:
+    - Al plantar, la planta arranca con 2 de 5 "gotas" de humedad.
+    - Con 2 gotas, la planta llega a 0 gotas (seca) en 7 horas si no se riega.
+    - Al regar, sube a 5 gotas (máximo). Regar estando en 5 gotas = "inundada"
+      y puede morir. Nunca regar al máximo.
+    - Con 5 gotas (recién regada), la planta llega a 0 gotas en 12 horas.
+    - No regar a tiempo (llegar a 0 y pasar de largo) reduce el rendimiento
+      entre 1 y 5 bayas, o puede matar la planta.
+    - El tiempo de marchitamiento tras completar el crecimiento es de 8h
+      para TODAS las bayas (confirmado, fuente wiki).
+
+  Para bayas con tiempos de crecimiento distintos a 16h/20h (42h, 44h, 67h)
+  NO hay documentación pública verificada con el mismo nivel de detalle.
+  Este motor EXTRAPOLA la misma mecánica (ventana inicial de 7h, ventanas
+  posteriores de 12h tras cada riego) para estimar cuántos riegos se
+  necesitan y cuándo. Se marca como "estimado" en la interfaz.
+*/
+const WATERING_INITIAL_WINDOW_H = 7; // horas hasta secarse tras plantar (2 gotas)
+const WATERING_POST_WINDOW_H = 12; // horas hasta secarse tras regar (5 gotas)
+const WATERING_EARLIEST_H = 4; // hora más temprana recomendada para el primer riego
+const WATERING_SAFETY_MARGIN_H = 1.5; // margen de seguridad antes del límite
+
+function computeWateringSchedule(growthHours) {
+  const events = [];
+  let deadline = WATERING_INITIAL_WINDOW_H;
+  let n = 0;
+  while (deadline < growthHours) {
+    const earliest = n === 0 ? WATERING_EARLIEST_H : deadline - WATERING_POST_WINDOW_H + 1;
+    let recommended = deadline - WATERING_SAFETY_MARGIN_H;
+    if (recommended < earliest) recommended = earliest;
+    n++;
+    events.push({
+      n,
+      earliestHour: Math.max(0, earliest),
+      recommendedHour: recommended,
+      deadlineHour: deadline,
+    });
+    deadline = recommended + WATERING_POST_WINDOW_H;
+  }
+  return {
+    waterings: events,
+    totalWaterings: events.length,
+    isEstimated: growthHours !== 16 && growthHours !== 20,
+  };
+}
+
+/**
+ * Genera la línea de tiempo completa de un cultivo a partir de la hora de
+ * plantación (objeto Date) y la baya.
+ */
+function buildCropTimeline(berry, plantDate) {
+  const schedule = computeWateringSchedule(berry.growth);
+  const addH = (h) => new Date(plantDate.getTime() + h * 3600 * 1000);
+  const events = [];
+  events.push({ type: "plant", label: "🌱 Plantación", time: plantDate });
+  schedule.waterings.forEach((w, i) => {
+    const label =
+      schedule.waterings.length === 1
+        ? "💧 Riego"
+        : i === 0
+        ? "💧 Primer riego"
+        : `💧 Riego #${w.n}`;
+    events.push({
+      type: "water",
+      label,
+      time: addH(w.recommendedHour),
+      deadline: addH(w.deadlineHour),
+      n: w.n,
+    });
+  });
+  const readyTime = addH(berry.growth);
+  const wiltTime = addH(berry.growth + WILT_HOURS_CONFIRMED);
+  events.push({ type: "ready", label: "🌾 Cosecha estimada lista", time: readyTime });
+  events.push({ type: "risk", label: "⚠️ Inicia ventana de marchitamiento", time: readyTime });
+  events.push({ type: "wilt", label: "☠️ Marchitamiento (pérdida total)", time: wiltTime });
+  events.sort((a, b) => a.time - b.time);
+  return { events, schedule, readyTime, wiltTime };
+}
+
+/* ---------- 4. CICLOS POR DÍA / SEMANA ----------------------------------- */
+function cyclesPerPeriod(growthHours, hours) {
+  return hours / growthHours;
+}
+
+/* ---------- 5. CALCULADORA ECONÓMICA ------------------------------------ */
+/**
+ * input = {
+ *   berry, plots, seedPrices: {seedId: price}, toolPrice, sellPricePerBerry,
+ *   sellPricePerSeed (opcional), otherCosts, seedsPerExtraction (asunción),
+ *   accounts (nº de personajes/cuentas, por defecto 1), combo (combo elegido)
+ * }
+ */
+function computeEconomics(input) {
+  const {
+    berry,
+    plots,
+    combo,
+    seedPrices = {},
+    toolPrice = HARVESTING_TOOL_DEFAULT_PRICE,
+    sellPricePerBerry = 0,
+    sellPricePerSeed = 0,
+    otherCosts = 0,
+    seedsPerExtraction = 1,
+    accounts = 1,
+    extractAllBerries = true,
+    berriesKeptForReplant = 0,
+  } = input;
+
+  const totalPlots = plots * accounts;
+
+  // Semillas necesarias
+  const seedBreakdown = combo.seeds.map((s) => {
+    const sid = seedId(s.flavor, s.type);
+    const totalQty = s.count * totalPlots;
+    const price = seedPrices[sid] || 0;
+    return { seedId: sid, flavor: s.flavor, type: s.type, perPlot: s.count, totalQty, price, cost: totalQty * price };
+  });
+  const totalSeedsUsed = seedBreakdown.reduce((s, x) => s + x.totalQty, 0);
+  const seedCost = seedBreakdown.reduce((s, x) => s + x.cost, 0);
+
+  // Rendimiento
+  const yieldMinTotal = berry.yieldMin * totalPlots;
+  const yieldMaxTotal = berry.yieldMax * totalPlots;
+  const yieldAvgPerPlot = (berry.yieldMin + berry.yieldMax) / 2;
+  const yieldAvgTotal = yieldAvgPerPlot * totalPlots;
+
+  // Extracción de semillas (usamos el rendimiento promedio como escenario base)
+  const berriesToExtract = extractAllBerries
+    ? Math.max(0, yieldAvgTotal - berriesKeptForReplant)
+    : 0;
+  const extractionCost = berriesToExtract * toolPrice;
+  const seedsRecovered = berriesToExtract * seedsPerExtraction;
+  const seedBalance = seedsRecovered - totalSeedsUsed;
+  const recoveredSeedsValue = seedBalance > 0 ? seedBalance * avgSeedPrice(seedPrices, seedBreakdown) : 0;
+
+  // Costos e ingresos
+  const totalCost = seedCost + extractionCost + otherCosts;
+  const berriesSold = yieldAvgTotal - berriesKeptForReplant;
+  const revenueFromBerries = berriesSold * sellPricePerBerry;
+  const revenueFromSeeds = Math.max(0, seedBalance) * sellPricePerSeed;
+  const totalRevenue = revenueFromBerries + revenueFromSeeds;
+  const profit = totalRevenue - totalCost;
+  const roi = totalCost > 0 ? (profit / totalCost) * 100 : 0;
+  const breakevenBerries = sellPricePerBerry > 0 ? totalCost / sellPricePerBerry : null;
+
+  // Rentabilidad por tiempo
+  const cycleHours = berry.growth;
+  const profitPerHour = profit / cycleHours;
+  const profitPerCycle = profit;
+  const profitPer24h = profitPerHour * 24;
+  const profitPer7d = profitPerHour * 24 * 7;
+
+  // Real cost after seed reuse (si se reinvierten semillas sobrantes)
+  const realCostAfterReuse = totalCost - recoveredSeedsValue;
+
+  return {
+    totalPlots,
+    seedBreakdown,
+    totalSeedsUsed,
+    seedCost,
+    yieldMinTotal,
+    yieldMaxTotal,
+    yieldAvgPerPlot,
+    yieldAvgTotal,
+    berriesToExtract,
+    extractionCost,
+    seedsRecovered,
+    seedBalance,
+    recoveredSeedsValue,
+    totalCost,
+    revenueFromBerries,
+    revenueFromSeeds,
+    totalRevenue,
+    profit,
+    roi,
+    breakevenBerries,
+    cycleHours,
+    profitPerHour,
+    profitPerCycle,
+    profitPer24h,
+    profitPer7d,
+    realCostAfterReuse,
+  };
+}
+
+function avgSeedPrice(seedPrices, seedBreakdown) {
+  if (!seedBreakdown.length) return 0;
+  const total = seedBreakdown.reduce((s, x) => s + x.price, 0);
+  return total / seedBreakdown.length;
+}
+
+/* ---------- 6. VALIDACIÓN CON CASO DE PRUEBA OBLIGATORIO ---------------- */
+/*
+  Caso de prueba del enunciado:
+  72 plantas de Pecha/Meloc (usamos Pecha, la baya sí existe con ese vector;
+  "Meloc" no es un nombre de baya de PokeMMO — probablemente el usuario se
+  refiere a Pecha, marcado explícitamente en la UI).
+  3 semillas por planta, 216 semillas iniciales, 318 bayas cosechadas,
+  1 semilla por extracción, 350 Pokéyenes por herramienta.
+  Verificación:
+    216 semillas iniciales
+    318 semillas recuperadas (318 bayas × 1 semilla)
+    Balance = 318 - 216 = +102
+    Costo extracción = 318 × 350 = 111300
+  Esta validación se ejecuta en tests.js (ver README).
+*/
+
+</script>
+<script>
+/* ============================================================================
+   POKEMMO BERRY FARMING TOOLKIT — APP.JS
+   SPA sin frameworks. Usa data.js (BERRIES/SEEDS) y engine.js (cálculos).
+   ========================================================================= */
+
+/* ---------------------------------------------------------------------
+   0. ALMACENAMIENTO (localStorage)
+   --------------------------------------------------------------------- */
+const LS_KEYS = {
+  config: "pmmo_config_v1",
+  inventory: "pmmo_inventory_v1",
+  sessions: "pmmo_sessions_v1",
+  wateringPlans: "pmmo_watering_plans_v1",
+  history: "pmmo_history_v1",
+  overrides: "pmmo_berry_overrides_v1",
+  wateringOverrides: "pmmo_watering_overrides_v1",
+};
+
+function lsGet(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return fallback;
+    return JSON.parse(raw);
+  } catch (e) {
+    return fallback;
+  }
+}
+function lsSet(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (e) {
+    console.error("No se pudo guardar en localStorage", e);
+    toast("⚠ No se pudo guardar (almacenamiento lleno o bloqueado)");
+  }
+}
+
+const defaultConfig = {
+  toolPrice: HARVESTING_TOOL_DEFAULT_PRICE,
+  toolSell: HARVESTING_TOOL_DEFAULT_SELL,
+  seedPrices: {}, // seedId -> precio de compra
+  seedSellPrices: {}, // seedId -> precio de venta
+  berrySellPrices: {}, // berryId -> precio de venta por baya
+  seedsPerExtraction: 1, // asunción editable (no confirmado oficialmente)
+  accounts: 1,
+  otherCosts: 0,
+};
+
+let STATE = {
+  config: Object.assign({}, defaultConfig, lsGet(LS_KEYS.config, {})),
+  inventory: lsGet(LS_KEYS.inventory, {}),
+  sessions: lsGet(LS_KEYS.sessions, []),
+  wateringPlans: lsGet(LS_KEYS.wateringPlans, []),
+  history: lsGet(LS_KEYS.history, []),
+  overrides: lsGet(LS_KEYS.overrides, {}), // berryId -> {yieldMin,yieldMax,growth}
+  wateringOverrides: lsGet(LS_KEYS.wateringOverrides, {}), // {initialWindow,postWindow,earliest,margin}
+  activeTab: "calculadora",
+  compareList: [],
+  selectedBerryId: null,
+};
+
+function saveConfig() { lsSet(LS_KEYS.config, STATE.config); }
+function saveInventory() { lsSet(LS_KEYS.inventory, STATE.inventory); }
+function saveSessions() { lsSet(LS_KEYS.sessions, STATE.sessions); }
+function saveWateringPlans() { lsSet(LS_KEYS.wateringPlans, STATE.wateringPlans); }
+function saveHistory() { lsSet(LS_KEYS.history, STATE.history); }
+function saveOverrides() { lsSet(LS_KEYS.overrides, STATE.overrides); }
+function saveWateringOverrides() { lsSet(LS_KEYS.wateringOverrides, STATE.wateringOverrides); }
+
+/* ---------------------------------------------------------------------
+   0b. DATOS CON OVERRIDES DEL USUARIO (Base de datos editable)
+   --------------------------------------------------------------------- */
+function getBerry(id) {
+  const base = BERRY_BY_ID[id];
+  if (!base) return null;
+  const ov = STATE.overrides[id] || {};
+  return Object.assign({}, base, ov);
+}
+function getAllBerries() {
+  return BERRIES.map((b) => getBerry(b.id));
+}
+function getWateringConstants() {
+  const ov = STATE.wateringOverrides || {};
+  return {
+    initial: ov.initial != null ? ov.initial : WATERING_INITIAL_WINDOW_H,
+    post: ov.post != null ? ov.post : WATERING_POST_WINDOW_H,
+    earliest: ov.earliest != null ? ov.earliest : WATERING_EARLIEST_H,
+    margin: ov.margin != null ? ov.margin : WATERING_SAFETY_MARGIN_H,
+  };
+}
+/* Versión de computeWateringSchedule que respeta overrides del usuario */
+function computeWateringScheduleFor(growthHours) {
+  const c = getWateringConstants();
+  const events = [];
+  let deadline = c.initial;
+  let n = 0;
+  while (deadline < growthHours) {
+    const earliest = n === 0 ? c.earliest : deadline - c.post + 1;
+    let recommended = deadline - c.margin;
+    if (recommended < earliest) recommended = earliest;
+    n++;
+    events.push({ n, earliestHour: Math.max(0, earliest), recommendedHour: recommended, deadlineHour: deadline });
+    deadline = recommended + c.post;
+  }
+  return {
+    waterings: events,
+    totalWaterings: events.length,
+    isEstimated: growthHours !== 16 && growthHours !== 20,
+  };
+}
+function buildCropTimelineFor(berry, plantDate) {
+  const schedule = computeWateringScheduleFor(berry.growth);
+  const addH = (h) => new Date(plantDate.getTime() + h * 3600 * 1000);
+  const events = [];
+  events.push({ type: "plant", label: "🌱 Plantación", time: plantDate });
+  schedule.waterings.forEach((w, i) => {
+    const label = schedule.waterings.length === 1 ? "💧 Riego" : i === 0 ? "💧 Primer riego" : `💧 Riego #${w.n}`;
+    events.push({ type: "water", label, time: addH(w.recommendedHour), deadline: addH(w.deadlineHour), n: w.n });
+  });
+  const readyTime = addH(berry.growth);
+  const wiltTime = addH(berry.growth + WILT_HOURS_CONFIRMED);
+  events.push({ type: "ready", label: "🌾 Cosecha estimada lista", time: readyTime });
+  events.push({ type: "risk", label: "⚠️ Inicia ventana de marchitamiento", time: readyTime });
+  events.push({ type: "wilt", label: "☠️ Marchitamiento (pérdida total)", time: wiltTime });
+  events.sort((a, b) => a.time - b.time);
+  return { events, schedule, readyTime, wiltTime };
+}
+
+/* ---------------------------------------------------------------------
+   1. UTILIDADES DE FORMATO
+   --------------------------------------------------------------------- */
+function fmtMoney(n) {
+  if (n == null || isNaN(n)) return "—";
+  const sign = n < 0 ? "-" : "";
+  return sign + "₽" + Math.round(Math.abs(n)).toLocaleString("es-ES");
+}
+function fmtNum(n, decimals = 0) {
+  if (n == null || isNaN(n)) return "—";
+  return Number(n).toLocaleString("es-ES", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+}
+function fmtPct(n) {
+  if (n == null || isNaN(n)) return "—";
+  return (n >= 0 ? "+" : "") + n.toFixed(1) + "%";
+}
+function fmtHours(h) {
+  if (h < 1) return Math.round(h * 60) + " min";
+  const whole = Math.floor(h);
+  const mins = Math.round((h - whole) * 60);
+  return mins > 0 ? `${whole}h ${mins}m` : `${whole}h`;
+}
+/* Formato de 12 horas con AM/PM explícito y legible (ej: "3:45 PM"),
+   en vez de depender del formato 24h que usa por defecto el locale es-ES. */
+function fmtTimeOnly(d) {
+  let h = d.getHours();
+  const m = d.getMinutes();
+  const ampm = h >= 12 ? "PM" : "AM";
+  h = h % 12;
+  if (h === 0) h = 12;
+  return `${h}:${String(m).padStart(2, "0")} ${ampm}`;
+}
+function fmtDateTime(d) {
+  const dayMonth = d.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" });
+  return `${dayMonth}, ${fmtTimeOnly(d)}`;
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function countdownText(targetDate) {
+  const diff = targetDate.getTime() - Date.now();
+  const past = diff < 0;
+  const abs = Math.abs(diff);
+  const h = Math.floor(abs / 3600000);
+  const m = Math.floor((abs % 3600000) / 60000);
+  const s = Math.floor((abs % 60000) / 1000);
+  const txt = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  return past ? "-" + txt : txt;
+}
+function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+function toast(msg) {
+  const holder = document.getElementById("toast-holder");
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = msg;
+  holder.appendChild(el);
+  setTimeout(() => el.remove(), 3600);
+}
+function seedLabel(sid) {
+  const s = SEEDS.find((x) => x.id === sid);
+  if (!s) return sid;
+  return `${s.type === "very" ? "Muy" : "Normal"} ${FLAVOR_LABELS_ES[s.flavor]}`;
+}
+function flavorMaxValue() {
+  return 4; // valor máximo observado en la base de datos actual
+}
+
+/* ---------------------------------------------------------------------
+   2. ROUTER DE PESTAÑAS
+   --------------------------------------------------------------------- */
+const TABS = [
+  { id: "calculadora", label: "Calculadora", ic: "🌱" },
+  { id: "inventario", label: "Inventario", ic: "🎒" },
+  { id: "riego", label: "Riego", ic: "💧" },
+  { id: "farming", label: "Modo Farming", ic: "⏱️" },
+  { id: "comparador", label: "Comparador", ic: "⚖️" },
+  { id: "historial", label: "Historial", ic: "📊" },
+  { id: "basedatos", label: "Base de datos", ic: "🗄️" },
+  { id: "fuentes", label: "Fuentes", ic: "📚" },
+];
+
+function renderShell() {
+  document.getElementById("app").innerHTML = `
+    <div id="app-shell">
+      <aside id="sidebar">
+        <div class="brand">
+          <div class="brand-title"><span class="leaf">⛺</span> Berry Toolkit</div>
+          <div class="brand-sub">PokeMMO Farming Suite</div>
+        </div>
+        <nav id="tabs">${TABS.map(tabBtn).join("")}</nav>
+        <div class="sidebar-foot">
+          Datos v1 · ${BERRIES.length} bayas · ${SEEDS.length} semillas<br/>
+          <button id="btn-export" class="small">⬇ Exportar datos (JSON)</button>
+          <button id="btn-import" class="small">⬆ Importar datos (JSON)</button>
+          <input type="file" id="file-import" accept="application/json" style="display:none" />
+        </div>
+      </aside>
+      <div id="main">
+        <div id="topbar">
+          <div>
+            <h1 id="topbar-title">Calculadora de cultivo</h1>
+            <div class="subtitle" id="topbar-sub">Elige una baya y obtén todo lo necesario para cultivarla</div>
+          </div>
+          <div id="clock"></div>
+        </div>
+        <div id="content"></div>
+        <footer class="app-footer">Toolkit no oficial de la comunidad · datos contrastados de PokeMMO Wiki y foros oficiales · verifica precios de mercado tú mismo</footer>
+      </div>
+    </div>
+    <nav id="mobile-tabs">${TABS.map(tabBtn).join("")}</nav>
+    <div id="toast-holder"></div>
+  `;
+
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => setActiveTab(btn.dataset.tab));
+  });
+  document.getElementById("btn-export").addEventListener("click", exportAllData);
+  document.getElementById("btn-import").addEventListener("click", () => document.getElementById("file-import").click());
+  document.getElementById("file-import").addEventListener("change", importAllData);
+
+  tickClock();
+  setInterval(tickClock, 1000);
+}
+
+function tabBtn(t) {
+  return `<button class="tab-btn" data-tab="${t.id}"><span class="ic">${t.ic}</span><span>${t.label}</span></button>`;
+}
+
+const TAB_TITLES = {
+  calculadora: ["Calculadora de cultivo", "Elige una baya y obtén todo lo necesario para cultivarla"],
+  inventario: ["Mi inventario de semillas", "Registra tus semillas y descubre qué puedes plantar hoy"],
+  riego: ["Planificador de riego", "Genera el horario exacto de riego y cosecha para tu cultivo"],
+  farming: ["Modo Farming", "Sigue tus sesiones de cultivo en tiempo real"],
+  comparador: ["Comparador de bayas", "Compara hasta 4 bayas por rentabilidad, tiempo y rendimiento"],
+  historial: ["Historial de cosechas", "Estadísticas y gráficas de tus cultivos pasados"],
+  basedatos: ["Base de datos editable", "Ajusta los valores si PokeMMO cambia la mecánica"],
+  fuentes: ["Fuentes e investigación", "De dónde viene cada dato y qué no está confirmado"],
+};
+
+function setActiveTab(tabId) {
+  STATE.activeTab = tabId;
+  document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tabId));
+  const [title, sub] = TAB_TITLES[tabId] || ["", ""];
+  document.getElementById("topbar-title").textContent = title;
+  document.getElementById("topbar-sub").textContent = sub;
+  renderTab(tabId);
+  window.scrollTo(0, 0);
+}
+
+function renderTab(tabId) {
+  const el = document.getElementById("content");
+  switch (tabId) {
+    case "calculadora": el.innerHTML = renderCalculadora(); afterRenderCalculadora(); break;
+    case "inventario": el.innerHTML = renderInventario(); afterRenderInventario(); break;
+    case "riego": el.innerHTML = renderRiego(); afterRenderRiego(); break;
+    case "farming": el.innerHTML = renderFarming(); afterRenderFarming(); break;
+    case "comparador": el.innerHTML = renderComparador(); afterRenderComparador(); break;
+    case "historial": el.innerHTML = renderHistorial(); afterRenderHistorial(); break;
+    case "basedatos": el.innerHTML = renderBaseDatos(); afterRenderBaseDatos(); break;
+    case "fuentes": el.innerHTML = renderFuentes(); break;
+    default: el.innerHTML = "<p>Pestaña no encontrada.</p>";
+  }
+}
+
+function tickClock() {
+  const now = new Date();
+  const clock = document.getElementById("clock");
+  if (clock) {
+    clock.innerHTML = `${fmtTimeOnly(now)}<div class="date">${now.toLocaleDateString("es-ES", { weekday: "long", day: "2-digit", month: "short" })}</div>`;
+  }
+  // actualizar todos los countdowns visibles
+  document.querySelectorAll("[data-countdown]").forEach((elx) => {
+    const t = new Date(elx.dataset.countdown);
+    elx.textContent = countdownText(t);
+    const overdue = t.getTime() < Date.now();
+    elx.classList.toggle("mono", true);
+    if (elx.dataset.overdueClass) {
+      elx.classList.toggle(elx.dataset.overdueClass, overdue);
+    }
+  });
+  // refrescar farming activo cada tick (barras de progreso) si esa pestaña está activa
+  if (STATE.activeTab === "farming") refreshFarmingLiveBits();
+  if (STATE.activeTab === "riego") refreshRiegoLiveBits();
+}
+
+/* ---------------------------------------------------------------------
+   3. EXPORT / IMPORT JSON
+   --------------------------------------------------------------------- */
+function exportAllData() {
+  const data = {
+    exportedAt: new Date().toISOString(),
+    config: STATE.config,
+    inventory: STATE.inventory,
+    sessions: STATE.sessions,
+    history: STATE.history,
+    overrides: STATE.overrides,
+    wateringOverrides: STATE.wateringOverrides,
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `pokemmo-berry-toolkit-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast("Datos exportados ✅");
+}
+function importAllData(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (data.config) STATE.config = Object.assign({}, defaultConfig, data.config);
+      if (data.inventory) STATE.inventory = data.inventory;
+      if (data.sessions) STATE.sessions = data.sessions;
+      if (data.history) STATE.history = data.history;
+      if (data.overrides) STATE.overrides = data.overrides;
+      if (data.wateringOverrides) STATE.wateringOverrides = data.wateringOverrides;
+      saveConfig(); saveInventory(); saveSessions(); saveHistory(); saveOverrides(); saveWateringOverrides();
+      toast("Datos importados ✅");
+      renderTab(STATE.activeTab);
+    } catch (e) {
+      toast("❌ Archivo inválido");
+      console.error(e);
+    }
+  };
+  reader.readAsText(file);
+  ev.target.value = "";
+}
+
+/* ---------------------------------------------------------------------
+   4. TAB: CALCULADORA
+   --------------------------------------------------------------------- */
+function renderCalculadora() {
+  const selected = STATE.selectedBerryId ? getBerry(STATE.selectedBerryId) : null;
+  return `
+    <div class="notice info">
+      Escribe el nombre de una baya (en inglés o español) o elígela de la lista rápida.
+      Todos los valores de mecánica están contrastados con PokeMMO Wiki y foros oficiales —
+      los marcados <span class="unconfirmed">así</span> no están confirmados oficialmente.
+    </div>
+    <div class="berry-search">
+      <input type="text" id="berry-search-input" placeholder="Buscar baya… (ej: Leppa, Sitrus, Pecha)" autocomplete="off" />
+      <div class="berry-results" id="berry-results" style="display:none"></div>
+    </div>
+    <div class="berry-chip-grid" id="berry-chip-grid">
+      ${BERRIES.slice(0, 14).map((b) => `<span class="berry-chip" data-id="${b.id}">${b.nameEn}</span>`).join("")}
+      <span class="berry-chip" id="chip-more">+ ${BERRIES.length - 14} más…</span>
+    </div>
+    <div id="berry-detail">${selected ? renderBerryDetail(selected) : renderCalcEmptyState()}</div>
+  `;
+}
+
+function renderCalcEmptyState() {
+  return `<div class="card"><h3>Ninguna baya seleccionada</h3><p class="muted">Busca o elige una baya arriba para ver su ficha completa, calculadora de costos, semillas necesarias y horario de riego.</p></div>`;
+}
+
+function afterRenderCalculadora() {
+  const input = document.getElementById("berry-search-input");
+  const results = document.getElementById("berry-results");
+  function doSearch(q) {
+    q = q.trim().toLowerCase();
+    if (!q) { results.style.display = "none"; return; }
+    const matches = BERRIES.filter((b) => b.nameEn.toLowerCase().includes(q) || b.nameEs.toLowerCase().includes(q) || b.id.includes(q)).slice(0, 12);
+    if (!matches.length) { results.innerHTML = `<div class="berry-result-item muted">Sin resultados</div>`; results.style.display = "block"; return; }
+    results.innerHTML = matches.map((b) => `<div class="berry-result-item" data-id="${b.id}"><span>${b.nameEn} <span class="muted">(${b.nameEs})</span></span><span class="muted mono">${b.growth}h</span></div>`).join("");
+    results.style.display = "block";
+  }
+  input.addEventListener("input", () => doSearch(input.value));
+  input.addEventListener("focus", () => { if (input.value) doSearch(input.value); });
+  document.addEventListener("click", (e) => { if (!results.contains(e.target) && e.target !== input) results.style.display = "none"; }, { once: false });
+  results.addEventListener("click", (e) => {
+    const item = e.target.closest("[data-id]");
+    if (item) { selectBerry(item.dataset.id); input.value = ""; results.style.display = "none"; }
+  });
+  document.getElementById("berry-chip-grid").addEventListener("click", (e) => {
+    const chip = e.target.closest(".berry-chip");
+    if (!chip) return;
+    if (chip.id === "chip-more") { openAllBerriesModal(); return; }
+    selectBerry(chip.dataset.id);
+  });
+  document.getElementById("content").addEventListener("click", calcContentClickHandler);
+  document.getElementById("content").addEventListener("input", calcContentInputHandler);
+  document.getElementById("content").addEventListener("change", calcContentInputHandler);
+}
+
+function selectBerry(id) {
+  STATE.selectedBerryId = id;
+  STATE.selectedComboIndex = 0;
+  renderTab("calculadora");
+}
+
+function openAllBerriesModal() {
+  showModal(
+    "Todas las bayas",
+    `<div class="scroll-x"><table><thead><tr><th>Nombre</th><th>Sabor(es)</th><th class="num">Rinde</th><th class="num">Horas</th></tr></thead><tbody>
+      ${BERRIES.map((b) => `<tr data-id="${b.id}" style="cursor:pointer"><td>${b.nameEn}<br/><span class="muted">${b.nameEs}</span></td><td>${flavorSummary(b)}</td><td class="num">${b.yieldMin}-${b.yieldMax}</td><td class="num">${b.growth}h</td></tr>`).join("")}
+    </tbody></table></div>`
+  );
+  document.querySelectorAll("#modal-root tr[data-id]").forEach((tr) => {
+    tr.addEventListener("click", () => { closeModal(); selectBerry(tr.dataset.id); });
+  });
+}
+function flavorSummary(b) {
+  return Object.entries(b.flavors).map(([f, v]) => `${FLAVOR_LABELS_ES[f]} ${v}`).join(", ");
+}
+
+/* ---- Ficha completa de una baya (22 puntos solicitados) + calculadora ---- */
+function renderBerryDetail(berry) {
+  const combos = getSeedCombos(berry);
+  const selIdx = STATE.selectedComboIndex != null && STATE.selectedComboIndex < combos.length ? STATE.selectedComboIndex : 0;
+  const combo = combos[selIdx];
+  const harvestable = getHarvestableSeeds(berry);
+  const wateringInfo = computeWateringScheduleFor(berry.growth);
+  const isOverridden = STATE.overrides[berry.id] ? true : false;
+
+  return `
+  <div class="two-col">
+    <div>
+      <div class="card accent-green">
+        <h2>${berry.nameEn} <span class="muted" style="font-weight:400">— ${berry.nameEs}</span> ${isOverridden ? '<span class="tag amber">editado</span>' : ""}</h2>
+        <p class="muted" style="margin-top:-6px">${escapeHtml(berry.effect)}</p>
+        <div class="grid cols-4">
+          <div class="stat"><div class="label">Crecimiento</div><div class="value">${berry.growth}h</div></div>
+          <div class="stat"><div class="label">Rendimiento</div><div class="value small">${berry.yieldMin}–${berry.yieldMax}</div></div>
+          <div class="stat"><div class="label">Promedio/parcela</div><div class="value small">${((berry.yieldMin + berry.yieldMax) / 2).toFixed(1)}</div></div>
+          <div class="stat"><div class="label">Marchitamiento</div><div class="value small">8h</div></div>
+        </div>
+
+        <h3 style="margin-top:18px">Sabores requeridos</h3>
+        ${FLAVORS.map((f) => {
+          const v = berry.flavors[f] || 0;
+          if (!v) return "";
+          return `<div class="flavor-row"><span class="flabel">${FLAVOR_LABELS_ES[f]}</span><div class="flavor-bar-track"><div class="flavor-bar-fill" style="width:${(v / flavorMaxValue()) * 100}%"></div></div><span class="fval">${v}</span></div>`;
+        }).join("")}
+
+        <h3 style="margin-top:18px">Combinación(es) de semillas <span class="muted" style="font-weight:400;font-size:0.75rem">(máx. 3 semillas por parcela)</span></h3>
+        ${combos.map((c, i) => `
+          <div class="combo-option ${i === selIdx ? "selected" : ""}" data-combo-idx="${i}">
+            <span class="combo-badge">${c.totalSeeds} semilla${c.totalSeeds > 1 ? "s" : ""}${i === 0 ? " · recomendada" : " · alternativa"}</span>
+            ${comboToText(c)}
+          </div>
+        `).join("")}
+
+        <h3 style="margin-top:18px">Extracción de semillas</h3>
+        <p style="font-size:0.85rem">Herramienta necesaria: <strong>Harvesting Tool</strong> (confirmado, $350 tienda NPC / reventa $175).
+        Al extraer esta baya puede devolver: ${harvestable.map((h) => `<span class="tag ${h.type === "very" ? "green" : "blue"}">${h.type === "very" ? "Muy" : "Normal"} ${FLAVOR_LABELS_ES[h.flavor]}</span>`).join(" ")}</p>
+        <p class="unconfirmed" style="font-size:0.8rem">Probabilidad exacta de Plain vs Very por extracción: no confirmada oficialmente. Puedes ajustar el promedio asumido de "semillas por extracción" en la calculadora de abajo o en Base de datos.</p>
+
+        <h3 style="margin-top:18px">Riego <span class="tag ${wateringInfo.isEstimated ? "amber" : "green"}">${wateringInfo.isEstimated ? "modelo estimado" : "confirmado (16h/20h)"}</span></h3>
+        <p style="font-size:0.85rem">Requiere <strong>${wateringInfo.totalWaterings}</strong> riego(s) durante todo el ciclo de ${berry.growth}h.
+        Primer riego recomendado ~${fmtHours(wateringInfo.waterings[0].recommendedHour)} tras plantar (límite ${fmtHours(wateringInfo.waterings[0].deadlineHour)}).
+        ${wateringInfo.totalWaterings > 1 ? `Riegos siguientes cada ~12h tras cada riego anterior.` : ""}</p>
+        ${wateringInfo.isEstimated ? `<p class="unconfirmed" style="font-size:0.8rem">Este tiempo de crecimiento (${berry.growth}h) no tiene documentación pública detallada de riego; se extrapola desde la mecánica confirmada (2 gotas iniciales = 7h, 5 gotas tras regar = 12h).</p>` : ""}
+
+        <h3 style="margin-top:18px">Ciclos posibles</h3>
+        <div class="grid cols-2">
+          <div class="stat"><div class="label">Por día (24h, sin pausas)</div><div class="value small">${(24 / berry.growth).toFixed(2)}</div></div>
+          <div class="stat"><div class="label">Por semana (168h)</div><div class="value small">${(168 / berry.growth).toFixed(2)}</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card accent-blue" id="calc-panel">
+        ${renderCostCalculatorPanel(berry, combo)}
+      </div>
+    </div>
+  </div>
+  `;
+}
+
+/* ---- Panel calculadora de costos (parte derecha) ---- */
+function getCalcFormState(berryId) {
+  if (!STATE.calcForm) STATE.calcForm = {};
+  if (!STATE.calcForm[berryId]) {
+    STATE.calcForm[berryId] = {
+      plots: 10,
+      accounts: STATE.config.accounts || 1,
+      sellPricePerBerry: STATE.config.berrySellPrices[berryId] || 0,
+      sellPricePerSeed: 0,
+      toolPrice: STATE.config.toolPrice,
+      seedsPerExtraction: STATE.config.seedsPerExtraction,
+      otherCosts: STATE.config.otherCosts || 0,
+      extractAll: true,
+      keepForReplant: 0,
+    };
+  }
+  return STATE.calcForm[berryId];
+}
+
+function renderCostCalculatorPanel(berry, combo) {
+  const f = getCalcFormState(berry.id);
+  const seedPrices = {};
+  combo.seeds.forEach((s) => { seedPrices[seedId(s.flavor, s.type)] = STATE.config.seedPrices[seedId(s.flavor, s.type)] || 0; });
+
+  const econ = computeEconomics({
+    berry, plots: f.plots, combo,
+    seedPrices,
+    toolPrice: f.toolPrice,
+    sellPricePerBerry: f.sellPricePerBerry,
+    sellPricePerSeed: f.sellPricePerSeed,
+    otherCosts: f.otherCosts,
+    seedsPerExtraction: f.seedsPerExtraction,
+    accounts: f.accounts,
+    extractAllBerries: f.extractAll,
+    berriesKeptForReplant: f.keepForReplant,
+  });
+
+  return `
+    <h2>Calculadora de costos</h2>
+    <div class="grid cols-2">
+      <div class="field"><label>Parcelas por cuenta</label><input type="number" min="1" data-calcfield="plots" value="${f.plots}"/></div>
+      <div class="field"><label>Nº de cuentas/personajes</label><input type="number" min="1" data-calcfield="accounts" value="${f.accounts}"/></div>
+    </div>
+    <h3 style="margin-top:4px">Precio de semillas (por unidad)</h3>
+    ${combo.seeds.map((s) => {
+      const sid = seedId(s.flavor, s.type);
+      return `<div class="field"><label>${seedLabel(sid)} <span class="muted">(${s.count}/parcela)</span></label><input type="number" min="0" data-seedprice="${sid}" value="${STATE.config.seedPrices[sid] || 0}"/></div>`;
+    }).join("")}
+    <div class="grid cols-2">
+      <div class="field"><label>Precio herramienta extracción</label><input type="number" min="0" data-calcfield="toolPrice" value="${f.toolPrice}"/></div>
+      <div class="field"><label>Semillas por extracción (asunción)</label><input type="number" min="0" step="0.1" data-calcfield="seedsPerExtraction" value="${f.seedsPerExtraction}"/></div>
+      <div class="field"><label>Precio venta por baya</label><input type="number" min="0" data-calcfield="sellPricePerBerry" value="${f.sellPricePerBerry}"/></div>
+      <div class="field"><label>Precio venta por semilla sobrante</label><input type="number" min="0" data-calcfield="sellPricePerSeed" value="${f.sellPricePerSeed}"/></div>
+      <div class="field"><label>Bayas guardadas para replantar</label><input type="number" min="0" data-calcfield="keepForReplant" value="${f.keepForReplant}"/></div>
+      <div class="field"><label>Otros costos (fijos)</label><input type="number" min="0" data-calcfield="otherCosts" value="${f.otherCosts}"/></div>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;margin-bottom:14px"><input type="checkbox" data-calcfield="extractAll" ${f.extractAll ? "checked" : ""} style="width:auto"/> Extraer semillas de todas las bayas cosechadas</label>
+
+    <hr class="sep"/>
+    <h3>Resultado (${econ.totalPlots} parcelas totales)</h3>
+    <div class="grid cols-2">
+      <div class="stat"><div class="label">Semillas necesarias (total)</div><div class="value">${fmtNum(econ.totalSeedsUsed)}</div></div>
+      <div class="stat"><div class="label">Costo de semillas</div><div class="value">${fmtMoney(econ.seedCost)}</div></div>
+      <div class="stat"><div class="label">Rendimiento mínimo</div><div class="value small">${fmtNum(econ.yieldMinTotal)}</div></div>
+      <div class="stat"><div class="label">Rendimiento máximo</div><div class="value small">${fmtNum(econ.yieldMaxTotal)}</div></div>
+      <div class="stat"><div class="label">Rendimiento promedio</div><div class="value">${fmtNum(econ.yieldAvgTotal, 1)}</div></div>
+      <div class="stat"><div class="label">Bayas a extraer</div><div class="value small">${fmtNum(econ.berriesToExtract, 1)}</div></div>
+      <div class="stat"><div class="label">Costo extracción</div><div class="value">${fmtMoney(econ.extractionCost)}</div></div>
+      <div class="stat"><div class="label">Semillas recuperadas</div><div class="value small">${fmtNum(econ.seedsRecovered, 1)}</div></div>
+      <div class="stat ${econ.seedBalance >= 0 ? "pos" : "neg"}"><div class="label">Balance de semillas</div><div class="value">${fmtNum(econ.seedBalance, 1)}</div></div>
+      <div class="stat"><div class="label">Valor semillas sobrantes</div><div class="value small">${fmtMoney(econ.recoveredSeedsValue)}</div></div>
+      <div class="stat"><div class="label">Costo total del cultivo</div><div class="value">${fmtMoney(econ.totalCost)}</div></div>
+      <div class="stat"><div class="label">Costo real tras reutilizar semillas</div><div class="value small">${fmtMoney(econ.realCostAfterReuse)}</div></div>
+      <div class="stat"><div class="label">Ingresos estimados</div><div class="value">${fmtMoney(econ.totalRevenue)}</div></div>
+      <div class="stat ${econ.profit >= 0 ? "pos" : "neg"}"><div class="label">Ganancia / Pérdida</div><div class="value">${fmtMoney(econ.profit)}</div></div>
+      <div class="stat ${econ.roi >= 0 ? "pos" : "neg"}"><div class="label">ROI</div><div class="value">${fmtPct(econ.roi)}</div></div>
+      <div class="stat"><div class="label">Punto de equilibrio</div><div class="value small">${econ.breakevenBerries != null ? fmtNum(econ.breakevenBerries, 1) + " bayas" : "define precio de venta"}</div></div>
+    </div>
+
+    <h3 style="margin-top:16px">Rentabilidad por tiempo</h3>
+    <div class="grid cols-4">
+      <div class="stat ${econ.profitPerCycle >= 0 ? "pos" : "neg"}"><div class="label">Por ciclo (${econ.cycleHours}h)</div><div class="value small">${fmtMoney(econ.profitPerCycle)}</div></div>
+      <div class="stat ${econ.profitPerHour >= 0 ? "pos" : "neg"}"><div class="label">Por hora</div><div class="value small">${fmtMoney(econ.profitPerHour)}</div></div>
+      <div class="stat ${econ.profitPer24h >= 0 ? "pos" : "neg"}"><div class="label">Por 24h</div><div class="value small">${fmtMoney(econ.profitPer24h)}</div></div>
+      <div class="stat ${econ.profitPer7d >= 0 ? "pos" : "neg"}"><div class="label">Por 7 días</div><div class="value small">${fmtMoney(econ.profitPer7d)}</div></div>
+    </div>
+
+    <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="primary small" id="btn-send-to-riego">📅 Ver horario de riego</button>
+      <button class="small" id="btn-send-to-farming">⏱️ Iniciar sesión de Farming</button>
+      <button class="small" id="btn-add-compare">⚖️ Añadir al comparador</button>
+    </div>
+  `;
+}
+
+function calcContentClickHandler(e) {
+  const comboOpt = e.target.closest("[data-combo-idx]");
+  if (comboOpt) {
+    STATE.selectedComboIndex = parseInt(comboOpt.dataset.comboIdx, 10);
+    renderTab("calculadora");
+    return;
+  }
+  if (e.target.id === "btn-send-to-riego") {
+    STATE.riegoBerryId = STATE.selectedBerryId;
+    setActiveTab("riego");
+    return;
+  }
+  if (e.target.id === "btn-send-to-farming") {
+    const berry = getBerry(STATE.selectedBerryId);
+    const f = getCalcFormState(berry.id);
+    openNewSessionModal(berry.id, f.plots);
+    return;
+  }
+  if (e.target.id === "btn-add-compare") {
+    addToCompare(STATE.selectedBerryId);
+    return;
+  }
+}
+
+function calcContentInputHandler(e) {
+  const berry = STATE.selectedBerryId ? getBerry(STATE.selectedBerryId) : null;
+  if (!berry) return;
+  const f = getCalcFormState(berry.id);
+  if (e.target.dataset.calcfield) {
+    const field = e.target.dataset.calcfield;
+    let val = e.target.type === "checkbox" ? e.target.checked : parseFloat(e.target.value);
+    if (e.target.type === "number" && isNaN(val)) val = 0;
+    f[field] = val;
+    if (field === "toolPrice") STATE.config.toolPrice = val;
+    if (field === "seedsPerExtraction") STATE.config.seedsPerExtraction = val;
+    if (field === "accounts") STATE.config.accounts = val;
+    if (field === "otherCosts") STATE.config.otherCosts = val;
+    if (field === "sellPricePerBerry") STATE.config.berrySellPrices[berry.id] = val;
+    saveConfig();
+    refreshCalcPanel(berry);
+  } else if (e.target.dataset.seedprice) {
+    const sid = e.target.dataset.seedprice;
+    STATE.config.seedPrices[sid] = parseFloat(e.target.value) || 0;
+    saveConfig();
+    refreshCalcPanel(berry);
+  }
+}
+
+function refreshCalcPanel(berry) {
+  const combos = getSeedCombos(berry);
+  const idx = STATE.selectedComboIndex || 0;
+  const panel = document.getElementById("calc-panel");
+  if (panel) panel.innerHTML = renderCostCalculatorPanel(berry, combos[idx]);
+}
+
+/* ---------------------------------------------------------------------
+   5. TAB: INVENTARIO
+   --------------------------------------------------------------------- */
+function renderInventario() {
+  const inv = STATE.inventory;
+  const plantable = findPlantableBerries(inv);
+  return `
+    <div class="two-col">
+      <div>
+        <div class="card accent-green">
+          <h2>Semillas que tengo</h2>
+          <p class="muted" style="font-size:0.85rem">Introduce cuántas semillas de cada tipo tienes. Se guarda automáticamente.</p>
+          <div class="grid cols-2">
+            ${FLAVORS.map((flavor) => `
+              <div>
+                <h3 style="margin-bottom:8px">${FLAVOR_LABELS_ES[flavor]}</h3>
+                ${["plain", "very"].map((type) => {
+                  const sid = seedId(flavor, type);
+                  return `<div class="field"><label>${type === "very" ? "Muy " : "Normal "}${FLAVOR_LABELS_ES[flavor]}</label><input type="number" min="0" data-inv="${sid}" value="${inv[sid] || 0}"/></div>`;
+                }).join("")}
+              </div>
+            `).join("")}
+          </div>
+          <button class="small danger" id="btn-clear-inventory">🗑 Vaciar inventario</button>
+        </div>
+      </div>
+      <div>
+        <div class="card accent-blue">
+          <h2>¿Qué puedo cultivar ahora?</h2>
+          ${plantable.length === 0 ? `<p class="muted">Con tu inventario actual no puedes plantar ninguna baya todavía. Añade semillas arriba.</p>` :
+            plantable.map((p) => `
+              <div class="session-card" style="padding:12px 14px;margin-bottom:10px">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <div><strong>${p.berry.nameEn}</strong> <span class="muted">(${p.berry.nameEs})</span></div>
+                  <span class="status-pill green">✅ ${p.bestPlots} parcela${p.bestPlots > 1 ? "s" : ""}</span>
+                </div>
+                <div class="muted" style="font-size:0.78rem;margin-top:4px">Mejor combo: ${comboToText(p.combos[0].combo)}</div>
+              </div>
+            `).join("")
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Consulta rápida: ¿me alcanza para esta baya?</h2>
+      <div class="field" style="max-width:360px"><label>Baya</label>
+        <select id="inv-check-berry">${BERRIES.map((b) => `<option value="${b.id}">${b.nameEn}</option>`).join("")}</select>
+      </div>
+      <div id="inv-check-result"></div>
+    </div>
+  `;
+}
+
+function afterRenderInventario() {
+  document.getElementById("content").querySelectorAll("[data-inv]").forEach((inp) => {
+    inp.addEventListener("input", () => {
+      const sid = inp.dataset.inv;
+      STATE.inventory[sid] = parseInt(inp.value, 10) || 0;
+      saveInventory();
+      renderTab("inventario");
+    });
+  });
+  document.getElementById("btn-clear-inventory").addEventListener("click", () => {
+    if (confirm("¿Vaciar todo el inventario de semillas?")) {
+      STATE.inventory = {};
+      saveInventory();
+      renderTab("inventario");
+    }
+  });
+  const sel = document.getElementById("inv-check-berry");
+  function updateCheck() {
+    const berry = getBerry(sel.value);
+    const res = evaluateBerryWithInventory(berry, STATE.inventory);
+    const box = document.getElementById("inv-check-result");
+    if (res.canPlantAtLeastOnce) {
+      box.innerHTML = `<div class="notice info">✅ Puedes plantar <strong>${res.bestPlots}</strong> parcela(s) de ${berry.nameEn} con lo que tienes.<br/>Combo usado: ${comboToText(res.combos[0].combo)}</div>`;
+    } else {
+      // calcular qué falta para al menos 1 parcela usando el combo más barato
+      const combos = getSeedCombos(berry);
+      const cheapest = combos[0];
+      const missing = cheapest.seeds.map((s) => {
+        const sid = seedId(s.flavor, s.type);
+        const have = STATE.inventory[sid] || 0;
+        const need = s.count;
+        return have < need ? `${need - have}× ${seedLabel(sid)}` : null;
+      }).filter(Boolean);
+      if (missing.length) {
+        box.innerHTML = `<div class="notice warn">⚠️ Te faltan: ${missing.join(", ")} para plantar al menos 1 parcela de ${berry.nameEn}.</div>`;
+      } else {
+        box.innerHTML = `<div class="notice warn">❌ No puedes plantar esta baya todavía.</div>`;
+      }
+    }
+  }
+  sel.addEventListener("change", updateCheck);
+  updateCheck();
+}
+
+/* ---------------------------------------------------------------------
+   6. TAB: RIEGO (planificador + temporizadores)
+   --------------------------------------------------------------------- */
+function renderRiego() {
+  const berryId = STATE.riegoBerryId || BERRIES[0].id;
+  const berry = getBerry(berryId);
+  if (!STATE.riegoForm) {
+    STATE.riegoForm = { plantDate: new Date().toISOString().slice(0, 16), plots: 10 };
+  }
+  return `
+    <div class="card accent-green">
+      <h2>Configura tu cultivo</h2>
+      <p class="muted" style="font-size:0.82rem;margin-top:-6px">Esto es solo una vista previa. Pulsa <strong>"Guardar y comenzar temporizador"</strong> para que quede guardado y el conteo siga corriendo aunque cierres o recargues la página.</p>
+      <div class="grid cols-3">
+        <div class="field"><label>Baya</label>
+          <select id="riego-berry">${BERRIES.map((b) => `<option value="${b.id}" ${b.id === berryId ? "selected" : ""}>${b.nameEn}</option>`).join("")}</select>
+        </div>
+        <div class="field"><label>Hora de plantación</label>
+          <input type="datetime-local" id="riego-plantdate" value="${STATE.riegoForm.plantDate}"/>
+        </div>
+        <div class="field"><label>Cantidad de plantas/parcelas</label>
+          <input type="number" min="1" id="riego-plots" value="${STATE.riegoForm.plots}"/>
+        </div>
+      </div>
+      <button class="primary" id="btn-save-watering">💾 Guardar y comenzar temporizador</button>
+    </div>
+    <div id="riego-timeline-wrap"></div>
+    <div class="card">
+      <h2>⏱️ Mis riegos guardados</h2>
+      <div id="riego-saved-list"></div>
+    </div>
+  `;
+}
+
+function afterRenderRiego() {
+  document.getElementById("riego-berry").addEventListener("change", (e) => { STATE.riegoBerryId = e.target.value; renderRiegoTimeline(); });
+  document.getElementById("riego-plantdate").addEventListener("input", (e) => { STATE.riegoForm.plantDate = e.target.value; renderRiegoTimeline(); });
+  document.getElementById("riego-plots").addEventListener("input", (e) => { STATE.riegoForm.plots = parseInt(e.target.value, 10) || 1; renderRiegoTimeline(); });
+  document.getElementById("btn-save-watering").addEventListener("click", saveCurrentAsWateringPlan);
+  renderRiegoTimeline();
+  renderSavedWateringPlans();
+}
+
+/* ---- Riegos guardados (persistentes en localStorage, con temporizador real) ---- */
+function saveCurrentAsWateringPlan() {
+  const berry = getBerry(STATE.riegoBerryId || BERRIES[0].id);
+  const plots = STATE.riegoForm.plots;
+  const plantDateVal = STATE.riegoForm.plantDate;
+  if (!plantDateVal) { toast("⚠ Indica la hora de plantación"); return; }
+  const plan = {
+    id: uid(),
+    berryId: berry.id,
+    plots,
+    startTime: new Date(plantDateVal).toISOString(),
+    createdAt: Date.now(),
+  };
+  STATE.wateringPlans.push(plan);
+  saveWateringPlans();
+  toast(`Riego guardado: ${berry.nameEn} 🌱 — el temporizador ya está corriendo`);
+  renderSavedWateringPlans();
+}
+
+function renderSavedWateringPlans() {
+  const wrap = document.getElementById("riego-saved-list");
+  if (!wrap) return;
+  const plans = STATE.wateringPlans.slice().sort((a, b) => b.createdAt - a.createdAt);
+  if (plans.length === 0) {
+    wrap.innerHTML = `<p class="muted">Todavía no has guardado ningún riego. Configura arriba y pulsa "Guardar y comenzar temporizador".</p>`;
+    return;
+  }
+  wrap.innerHTML = plans.map(renderWateringPlanCard).join("");
+  wrap.querySelectorAll("[data-del-plan]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      STATE.wateringPlans = STATE.wateringPlans.filter((p) => p.id !== btn.dataset.delPlan);
+      saveWateringPlans();
+      renderSavedWateringPlans();
+    });
+  });
+  wrap.querySelectorAll("[data-load-plan]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const p = STATE.wateringPlans.find((x) => x.id === btn.dataset.loadPlan);
+      STATE.riegoBerryId = p.berryId;
+      STATE.riegoForm = { plantDate: p.startTime.slice(0, 16), plots: p.plots };
+      renderTab("riego");
+    });
+  });
+}
+
+function renderWateringPlanCard(plan) {
+  const berry = getBerry(plan.berryId);
+  const plantDate = new Date(plan.startTime);
+  const { events, readyTime, wiltTime } = buildCropTimelineFor(berry, plantDate);
+  const now = Date.now();
+  const nextEvent = events.find((ev) => ev.time.getTime() > now) || events[events.length - 1];
+  const statusHtml = renderCropStatus(berry, events, readyTime, wiltTime);
+  return `
+    <div class="session-card" data-plan-card="${plan.id}">
+      <div class="session-head">
+        <div><h3>${berry.nameEn}</h3><div class="meta">${plan.plots} parcela(s) · plantado ${fmtDateTime(plantDate)}</div></div>
+        <div data-plan-status style="text-align:right">${statusHtml}</div>
+      </div>
+      <div class="grid cols-2">
+        <div class="stat"><div class="label">${nextEvent.type === "water" ? "Próximo riego" : nextEvent.type === "ready" || nextEvent.type === "risk" ? "Cosecha estimada" : "Marchitamiento"}</div>
+          <div class="value small" data-countdown="${nextEvent.time.toISOString()}" data-overdue-class="countdown-overdue">${countdownText(nextEvent.time)}</div></div>
+        <div class="stat"><div class="label">Hora exacta</div><div class="value small">${fmtDateTime(nextEvent.time)}</div></div>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="small" data-load-plan="${plan.id}">✏️ Cargar en el planificador</button>
+        <button class="small danger" data-del-plan="${plan.id}">🗑 Eliminar</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderRiegoTimeline() {
+  const berry = getBerry(STATE.riegoBerryId || BERRIES[0].id);
+  const plantDate = new Date(STATE.riegoForm.plantDate);
+  const { events, schedule, readyTime, wiltTime } = buildCropTimelineFor(berry, plantDate);
+  const now = Date.now();
+
+  const nextEvent = events.find((ev) => ev.time.getTime() > now) || events[events.length - 1];
+
+  const html = `
+    <div class="two-col">
+      <div class="card accent-blue">
+        <h2>Línea de tiempo — ${berry.nameEn}</h2>
+        ${schedule.isEstimated ? `<div class="notice warn">⚠ Horario de riego estimado por extrapolación (ver Fuentes). No hay datos públicos detallados para bayas de ${berry.growth}h.</div>` : `<div class="notice info">✅ Horario basado en mecánica confirmada por la comunidad para bayas de ${berry.growth}h.</div>`}
+        <div class="timeline">
+          ${events.map((ev) => {
+            const done = ev.time.getTime() < now;
+            const isNext = ev === nextEvent && !done;
+            return `
+            <div class="tl-event ${done ? "done" : ""} ${isNext ? "next" : ""}">
+              <div class="tl-label">${ev.label}</div>
+              <div class="tl-time">${fmtDateTime(ev.time)}${ev.deadline ? ` · límite ${fmtDateTime(ev.deadline)}` : ""}</div>
+              <div class="tl-countdown" data-countdown="${ev.time.toISOString()}" data-overdue-class="muted">${countdownText(ev.time)}</div>
+            </div>`;
+          }).join("")}
+        </div>
+      </div>
+      <div>
+        <div class="card">
+          <h2>Estado actual</h2>
+          <div id="riego-status-box">${renderCropStatus(berry, events, readyTime, wiltTime)}</div>
+        </div>
+        <div class="card">
+          <h3>Resumen para ${STATE.riegoForm.plots} parcela(s)</h3>
+          <div class="grid cols-2">
+            <div class="stat"><div class="label">Rendimiento esperado</div><div class="value small">${(berry.yieldMin * STATE.riegoForm.plots)}–${(berry.yieldMax * STATE.riegoForm.plots)}</div></div>
+            <div class="stat"><div class="label">Riegos totales</div><div class="value small">${schedule.totalWaterings}</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById("riego-timeline-wrap").innerHTML = html;
+}
+
+function renderCropStatus(berry, events, readyTime, wiltTime) {
+  const now = Date.now();
+  let status, cls, msg;
+  if (now < events[0].time.getTime()) {
+    status = "Programado"; cls = "blue"; msg = "El cultivo aún no ha sido plantado según la hora indicada.";
+  } else if (now > wiltTime.getTime()) {
+    status = "☠️ Marchitado"; cls = "red"; msg = "La ventana de marchitamiento ya pasó. La baya se habría perdido si no se cosechó.";
+  } else if (now > readyTime.getTime()) {
+    status = "🌾 Listo para cosechar"; cls = "amber"; msg = `Cosecha antes de ${fmtDateTime(wiltTime)} o se perderá.`;
+  } else {
+    const waterEvents = events.filter((e) => e.type === "water");
+    const overdue = waterEvents.find((w) => w.deadline.getTime() < now);
+    const upcoming = waterEvents.find((w) => w.time.getTime() > now);
+    if (overdue) { status = "🔴 Riego atrasado"; cls = "red"; msg = "Se pasó el límite de riego recomendado: riesgo de pérdida de rendimiento."; }
+    else if (upcoming && upcoming.time.getTime() - now < 3600 * 1000) { status = "🟡 Próximo riego pronto"; cls = "amber"; msg = `Riega antes de ${fmtDateTime(upcoming.deadline)}.`; }
+    else { status = "🟢 Cultivo saludable"; cls = "green"; msg = "Todo en orden por ahora."; }
+  }
+  return `<span class="status-pill ${cls}">${status}</span><p style="margin-top:10px;font-size:0.85rem">${msg}</p>`;
+}
+
+function refreshRiegoLiveBits() {
+  const box = document.getElementById("riego-status-box");
+  if (box && STATE.riegoForm) {
+    const berry = getBerry(STATE.riegoBerryId || BERRIES[0].id);
+    const plantDate = new Date(STATE.riegoForm.plantDate);
+    const { events, readyTime, wiltTime } = buildCropTimelineFor(berry, plantDate);
+    box.innerHTML = renderCropStatus(berry, events, readyTime, wiltTime);
+  }
+  // Refrescar el status-pill de cada riego guardado (los countdowns numéricos
+  // ya se actualizan solos vía [data-countdown] en tickClock).
+  document.querySelectorAll("[data-plan-card]").forEach((card) => {
+    const plan = STATE.wateringPlans.find((p) => p.id === card.dataset.planCard);
+    if (!plan) return;
+    const berry = getBerry(plan.berryId);
+    const plantDate = new Date(plan.startTime);
+    const { events, readyTime, wiltTime } = buildCropTimelineFor(berry, plantDate);
+    const statusHolder = card.querySelector("[data-plan-status]");
+    if (statusHolder) statusHolder.innerHTML = renderCropStatus(berry, events, readyTime, wiltTime);
+  });
+}
+
+/* ---------------------------------------------------------------------
+   7. TAB: MODO FARMING (sesiones)
+   --------------------------------------------------------------------- */
+function renderFarming() {
+  const sessions = STATE.sessions.slice().sort((a, b) => b.createdAt - a.createdAt);
+  return `
+    <div style="margin-bottom:14px"><button class="primary" id="btn-new-session">➕ Nueva sesión de farming</button></div>
+    ${sessions.length === 0 ? `<div class="card"><p class="muted">No tienes sesiones activas. Crea una desde aquí o desde la Calculadora ("Iniciar sesión de Farming").</p></div>` : ""}
+    <div id="sessions-list">${sessions.map(renderSessionCard).join("")}</div>
+  `;
+}
+
+function renderSessionCard(s) {
+  const berry = getBerry(s.berryId);
+  const plantDate = new Date(s.startTime);
+  const { events, readyTime, wiltTime } = buildCropTimelineFor(berry, plantDate);
+  const statusHtml = renderCropStatus(berry, events, readyTime, wiltTime);
+  const nextWater = events.find((e) => e.type === "water" && e.time.getTime() > Date.now());
+
+  if (s.completed) {
+    return `
+    <div class="session-card">
+      <div class="session-head">
+        <div><h3>${escapeHtml(s.name)}</h3><div class="meta">${berry.nameEn} · ${s.plots} parcelas · completada</div></div>
+        <span class="tag green">✔ Finalizada</span>
+      </div>
+      <div class="grid cols-4">
+        <div class="stat"><div class="label">Cosecha obtenida</div><div class="value small">${fmtNum(s.result.harvested)}</div></div>
+        <div class="stat"><div class="label">Rendimiento/planta</div><div class="value small">${fmtNum(s.result.harvested / s.plots, 2)}</div></div>
+        <div class="stat ${s.result.profit >= 0 ? "pos" : "neg"}"><div class="label">Ganancia</div><div class="value small">${fmtMoney(s.result.profit)}</div></div>
+        <div class="stat"><div class="label">Semillas: balance</div><div class="value small">${fmtNum(s.result.seedBalance)}</div></div>
+      </div>
+      <button class="small danger" data-del-session="${s.id}" style="margin-top:10px">🗑 Eliminar</button>
+    </div>`;
+  }
+
+  return `
+  <div class="session-card">
+    <div class="session-head">
+      <div><h3>${escapeHtml(s.name)}</h3><div class="meta">${berry.nameEn} · ${s.plots} parcelas · inicio ${fmtDateTime(plantDate)}</div></div>
+      ${statusHtml}
+    </div>
+    <div class="grid cols-3">
+      <div class="stat"><div class="label">Semillas usadas</div><div class="value small">${fmtNum(s.seedsUsed)}</div></div>
+      <div class="stat"><div class="label">Costo inicial</div><div class="value small">${fmtMoney(s.initialCost)}</div></div>
+      <div class="stat"><div class="label">Próximo riego</div><div class="value small">${nextWater ? "en " : ""}<span data-countdown="${(nextWater ? nextWater.time : readyTime).toISOString()}">--:--:--</span></div></div>
+    </div>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="small" data-view-timeline="${s.id}">📅 Ver línea de tiempo</button>
+      <button class="small primary" data-complete-session="${s.id}">✅ Registrar cosecha</button>
+      <button class="small danger" data-del-session="${s.id}">🗑 Eliminar</button>
+    </div>
+  </div>`;
+}
+
+function afterRenderFarming() {
+  document.getElementById("btn-new-session").addEventListener("click", () => openNewSessionModal(BERRIES[0].id, 10));
+  bindSessionListEvents();
+}
+function bindSessionListEvents() {
+  const list = document.getElementById("sessions-list");
+  if (!list) return;
+  list.addEventListener("click", (e) => {
+    const del = e.target.closest("[data-del-session]");
+    if (del) {
+      if (confirm("¿Eliminar esta sesión?")) {
+        STATE.sessions = STATE.sessions.filter((s) => s.id !== del.dataset.delSession);
+        saveSessions();
+        renderTab("farming");
+      }
+      return;
+    }
+    const view = e.target.closest("[data-view-timeline]");
+    if (view) {
+      const s = STATE.sessions.find((x) => x.id === view.dataset.viewTimeline);
+      STATE.riegoBerryId = s.berryId;
+      STATE.riegoForm = { plantDate: s.startTime.slice(0, 16), plots: s.plots };
+      setActiveTab("riego");
+      return;
+    }
+    const complete = e.target.closest("[data-complete-session]");
+    if (complete) {
+      openCompleteSessionModal(complete.dataset.completeSession);
+      return;
+    }
+  });
+}
+function refreshFarmingLiveBits() {
+  // los countdowns ya se refrescan globalmente por [data-countdown]; aquí podríamos
+  // refrescar los status-pills sin re-renderizar todo el DOM para evitar parpadeos.
+}
+
+function openNewSessionModal(berryId, plots) {
+  const html = `
+    <div class="field"><label>Nombre de la sesión</label><input type="text" id="ns-name" value="Farm ${BERRY_BY_ID[berryId].nameEn}" /></div>
+    <div class="field"><label>Baya</label><select id="ns-berry">${BERRIES.map((b) => `<option value="${b.id}" ${b.id === berryId ? "selected" : ""}>${b.nameEn}</option>`).join("")}</select></div>
+    <div class="field"><label>Parcelas</label><input type="number" min="1" id="ns-plots" value="${plots}" /></div>
+    <div class="field"><label>Hora de inicio</label><input type="datetime-local" id="ns-start" value="${new Date().toISOString().slice(0, 16)}" /></div>
+    <div id="ns-combo-wrap"></div>
+    <button class="primary" id="ns-create" style="margin-top:10px">Crear sesión</button>
+  `;
+  showModal("Nueva sesión de Farming", html);
+  function refreshCombo() {
+    const b = getBerry(document.getElementById("ns-berry").value);
+    const combos = getSeedCombos(b);
+    document.getElementById("ns-combo-wrap").innerHTML = `<div class="field"><label>Combinación de semillas</label>
+      <select id="ns-combo">${combos.map((c, i) => `<option value="${i}">${comboToText(c)}</option>`).join("")}</select></div>`;
+  }
+  document.getElementById("ns-berry").addEventListener("change", refreshCombo);
+  refreshCombo();
+  document.getElementById("ns-create").addEventListener("click", () => {
+    const berry = getBerry(document.getElementById("ns-berry").value);
+    const combos = getSeedCombos(berry);
+    const combo = combos[parseInt(document.getElementById("ns-combo").value, 10)];
+    const plotsN = parseInt(document.getElementById("ns-plots").value, 10) || 1;
+    const seedPrices = {};
+    combo.seeds.forEach((s) => { seedPrices[seedId(s.flavor, s.type)] = STATE.config.seedPrices[seedId(s.flavor, s.type)] || 0; });
+    const seedsUsed = combo.seeds.reduce((sum, s) => sum + s.count, 0) * plotsN;
+    const initialCost = combo.seeds.reduce((sum, s) => sum + s.count * plotsN * (seedPrices[seedId(s.flavor, s.type)] || 0), 0);
+    const session = {
+      id: uid(),
+      name: document.getElementById("ns-name").value || `Farm ${berry.nameEn}`,
+      berryId: berry.id,
+      plots: plotsN,
+      combo,
+      startTime: new Date(document.getElementById("ns-start").value).toISOString(),
+      seedsUsed,
+      initialCost,
+      createdAt: Date.now(),
+      completed: false,
+    };
+    STATE.sessions.push(session);
+    saveSessions();
+    closeModal();
+    setActiveTab("farming");
+    toast("Sesión creada 🌱");
+  });
+}
+
+function openCompleteSessionModal(sessionId) {
+  const s = STATE.sessions.find((x) => x.id === sessionId);
+  const berry = getBerry(s.berryId);
+  const expectedAvg = ((berry.yieldMin + berry.yieldMax) / 2) * s.plots;
+  const html = `
+    <p class="muted" style="font-size:0.82rem">Rendimiento teórico esperado: ${berry.yieldMin * s.plots}–${berry.yieldMax * s.plots} (prom. ${expectedAvg.toFixed(1)})</p>
+    <div class="field"><label>Bayas cosechadas</label><input type="number" min="0" id="cs-harvested" value="${Math.round(expectedAvg)}"/></div>
+    <div class="field"><label>Semillas obtenidas por extracción (total)</label><input type="number" min="0" id="cs-seeds" value="${Math.round(expectedAvg * STATE.config.seedsPerExtraction)}"/></div>
+    <div class="field"><label>Herramientas de extracción usadas</label><input type="number" min="0" id="cs-tools" value="${Math.round(expectedAvg)}"/></div>
+    <div class="field"><label>Precio de venta por baya</label><input type="number" min="0" id="cs-sellberry" value="${STATE.config.berrySellPrices[berry.id] || 0}"/></div>
+    <div class="field"><label>Precio herramienta</label><input type="number" min="0" id="cs-toolprice" value="${STATE.config.toolPrice}"/></div>
+    <button class="primary" id="cs-save" style="margin-top:10px">Guardar y mover a historial</button>
+  `;
+  showModal(`Registrar cosecha — ${s.name}`, html);
+  document.getElementById("cs-save").addEventListener("click", () => {
+    const harvested = parseFloat(document.getElementById("cs-harvested").value) || 0;
+    const seedsRecovered = parseFloat(document.getElementById("cs-seeds").value) || 0;
+    const toolsUsed = parseFloat(document.getElementById("cs-tools").value) || 0;
+    const sellPerBerry = parseFloat(document.getElementById("cs-sellberry").value) || 0;
+    const toolPrice = parseFloat(document.getElementById("cs-toolprice").value) || 0;
+
+    const extractionCost = toolsUsed * toolPrice;
+    const totalCost = s.initialCost + extractionCost;
+    const revenue = harvested * sellPerBerry;
+    const profit = revenue - totalCost;
+    const seedBalance = seedsRecovered - s.seedsUsed;
+    const yieldPerPlant = harvested / s.plots;
+    const expectedPerPlant = (berry.yieldMin + berry.yieldMax) / 2;
+    const diffVsExpected = yieldPerPlant - expectedPerPlant;
+
+    s.completed = true;
+    s.result = { harvested, seedsRecovered, toolsUsed, extractionCost, totalCost, revenue, profit, seedBalance, yieldPerPlant, diffVsExpected };
+    saveSessions();
+
+    STATE.history.push({
+      id: uid(),
+      date: new Date().toISOString(),
+      berryId: berry.id,
+      berryName: berry.nameEn,
+      plants: s.plots,
+      seedsUsed: s.seedsUsed,
+      berriesObtained: harvested,
+      seedsRecovered,
+      toolsUsed,
+      cost: totalCost,
+      revenue,
+      profit,
+      yieldPerPlant,
+      seedBalance,
+    });
+    saveHistory();
+    closeModal();
+    setActiveTab("historial");
+    toast("Cosecha registrada en el historial 📊");
+  });
+}
+
+/* ---------------------------------------------------------------------
+   8. TAB: COMPARADOR
+   --------------------------------------------------------------------- */
+function addToCompare(berryId) {
+  if (STATE.compareList.includes(berryId)) { toast("Ya está en el comparador"); return; }
+  if (STATE.compareList.length >= 4) { toast("Máximo 4 bayas en el comparador"); return; }
+  STATE.compareList.push(berryId);
+  toast(`${getBerry(berryId).nameEn} añadida al comparador`);
+  if (STATE.activeTab === "comparador") renderTab("comparador");
+}
+
+function renderComparador() {
+  if (!STATE.compareSort) STATE.compareSort = { key: "profit", dir: "desc" };
+  const slots = [0, 1, 2, 3].map((i) => STATE.compareList[i] || null);
+  const params = STATE.compareParams || { plots: 10, sellPrice: 0, toolPrice: STATE.config.toolPrice, seedsPerExtraction: STATE.config.seedsPerExtraction };
+  STATE.compareParams = params;
+
+  const rows = STATE.compareList.map((id) => {
+    const berry = getBerry(id);
+    const combo = getSeedCombos(berry)[0];
+    const seedPrices = {};
+    combo.seeds.forEach((s) => { seedPrices[seedId(s.flavor, s.type)] = STATE.config.seedPrices[seedId(s.flavor, s.type)] || 0; });
+    const econ = computeEconomics({
+      berry, plots: params.plots, combo, seedPrices,
+      toolPrice: params.toolPrice,
+      sellPricePerBerry: STATE.config.berrySellPrices[id] || params.sellPrice,
+      seedsPerExtraction: params.seedsPerExtraction,
+      extractAllBerries: true,
+    });
+    return { berry, combo, econ };
+  });
+
+  const sortKeyMap = {
+    profit: (r) => r.econ.profit,
+    roi: (r) => r.econ.roi,
+    time: (r) => -r.berry.growth,
+    yield: (r) => r.econ.yieldAvgTotal,
+    invest: (r) => -r.econ.totalCost,
+    perhour: (r) => r.econ.profitPerHour,
+  };
+  rows.sort((a, b) => (sortKeyMap[STATE.compareSort.key](b) - sortKeyMap[STATE.compareSort.key](a)) * (STATE.compareSort.dir === "asc" ? -1 : 1));
+
+  return `
+    <div class="card">
+      <h2>Bayas a comparar (máx. 4)</h2>
+      <div class="grid cols-4">
+        ${slots.map((id, i) => id ? `
+          <div class="compare-slot filled"><span>${getBerry(id).nameEn}</span><button class="ghost small" data-remove-compare="${id}">✕</button></div>
+        ` : `<div class="compare-slot" data-add-compare-slot="${i}">+ añadir baya</div>`).join("")}
+      </div>
+    </div>
+    ${STATE.compareList.length === 0 ? `<div class="card"><p class="muted">Añade bayas desde su ficha en la Calculadora (botón "Añadir al comparador") o selecciona aquí.</p></div>` : `
+    <div class="card">
+      <h2>Parámetros comunes</h2>
+      <div class="grid cols-4">
+        <div class="field"><label>Parcelas (cada una)</label><input type="number" min="1" id="cmp-plots" value="${params.plots}"/></div>
+        <div class="field"><label>Precio venta/baya (si no hay uno guardado)</label><input type="number" min="0" id="cmp-sell" value="${params.sellPrice}"/></div>
+        <div class="field"><label>Precio herramienta</label><input type="number" min="0" id="cmp-tool" value="${params.toolPrice}"/></div>
+        <div class="field"><label>Semillas/extracción</label><input type="number" min="0" step="0.1" id="cmp-seedsext" value="${params.seedsPerExtraction}"/></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Comparación (ordenar por: <select id="cmp-sortkey" style="display:inline-block;width:auto">
+        <option value="profit" ${STATE.compareSort.key === "profit" ? "selected" : ""}>Mayor ganancia</option>
+        <option value="roi" ${STATE.compareSort.key === "roi" ? "selected" : ""}>Mayor ROI</option>
+        <option value="time" ${STATE.compareSort.key === "time" ? "selected" : ""}>Menor tiempo</option>
+        <option value="yield" ${STATE.compareSort.key === "yield" ? "selected" : ""}>Mayor rendimiento</option>
+        <option value="invest" ${STATE.compareSort.key === "invest" ? "selected" : ""}>Menor inversión</option>
+        <option value="perhour" ${STATE.compareSort.key === "perhour" ? "selected" : ""}>Mejor ganancia/hora</option>
+      </select>)</h2>
+      <div class="scroll-x"><table>
+        <thead><tr><th>Baya</th><th class="num">Tiempo</th><th class="num">Semillas</th><th class="num">Rendimiento</th><th class="num">Costo</th><th class="num">Ingreso</th><th class="num">Ganancia</th><th class="num">ROI</th><th class="num">₽/hora</th></tr></thead>
+        <tbody>
+        ${rows.map((r) => `
+          <tr>
+            <td>${r.berry.nameEn}</td>
+            <td class="num">${r.berry.growth}h</td>
+            <td class="num">${fmtNum(r.econ.totalSeedsUsed)}</td>
+            <td class="num">${fmtNum(r.econ.yieldAvgTotal, 1)}</td>
+            <td class="num">${fmtMoney(r.econ.totalCost)}</td>
+            <td class="num">${fmtMoney(r.econ.totalRevenue)}</td>
+            <td class="num" style="color:${r.econ.profit >= 0 ? "var(--green)" : "var(--red)"}">${fmtMoney(r.econ.profit)}</td>
+            <td class="num">${fmtPct(r.econ.roi)}</td>
+            <td class="num">${fmtMoney(r.econ.profitPerHour)}</td>
+          </tr>
+        `).join("")}
+        </tbody>
+      </table></div>
+    </div>
+    `}
+  `;
+}
+
+function afterRenderComparador() {
+  const c = document.getElementById("content");
+  c.querySelectorAll("[data-remove-compare]").forEach((btn) => btn.addEventListener("click", () => {
+    STATE.compareList = STATE.compareList.filter((id) => id !== btn.dataset.removeCompare);
+    renderTab("comparador");
+  }));
+  c.querySelectorAll("[data-add-compare-slot]").forEach((slot) => slot.addEventListener("click", () => openBerryPickerForCompare()));
+  const bind = (id, field, parse = parseFloat) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("input", () => { STATE.compareParams[field] = parse(el.value) || 0; renderTab("comparador"); });
+  };
+  bind("cmp-plots", "plots", (v) => parseInt(v, 10));
+  bind("cmp-sell", "sellPrice");
+  bind("cmp-tool", "toolPrice");
+  bind("cmp-seedsext", "seedsPerExtraction");
+  const sortSel = document.getElementById("cmp-sortkey");
+  if (sortSel) sortSel.addEventListener("change", () => { STATE.compareSort.key = sortSel.value; renderTab("comparador"); });
+}
+function openBerryPickerForCompare() {
+  showModal("Elegir baya", `<div class="scroll-x"><table><tbody>
+    ${BERRIES.filter((b) => !STATE.compareList.includes(b.id)).map((b) => `<tr data-pick="${b.id}" style="cursor:pointer"><td>${b.nameEn}</td><td class="muted">${b.growth}h</td></tr>`).join("")}
+  </tbody></table></div>`);
+  document.querySelectorAll("#modal-root [data-pick]").forEach((tr) => tr.addEventListener("click", () => { addToCompare(tr.dataset.pick); closeModal(); renderTab("comparador"); }));
+}
+
+/* ---------------------------------------------------------------------
+   9. TAB: HISTORIAL (estadísticas + gráficas canvas)
+   --------------------------------------------------------------------- */
+function renderHistorial() {
+  const h = STATE.history.slice().sort((a, b) => new Date(b.date) - new Date(a.date));
+  if (h.length === 0) {
+    return `<div class="card"><p class="muted">Todavía no hay cosechas registradas. Completa una sesión en "Modo Farming" para verla aquí, o añade un registro manual.</p>
+    <button class="small primary" id="btn-manual-history">➕ Añadir registro manual</button></div>`;
+  }
+
+  const totalProfit = h.reduce((s, x) => s + x.profit, 0);
+  const totalSeedsProduced = h.reduce((s, x) => s + x.seedsRecovered, 0);
+  const totalSeedsConsumed = h.reduce((s, x) => s + x.seedsUsed, 0);
+  const avgYield = h.reduce((s, x) => s + x.yieldPerPlant, 0) / h.length;
+  const avgRoi = h.reduce((s, x) => s + (x.cost > 0 ? (x.profit / x.cost) * 100 : 0), 0) / h.length;
+  const best = h.reduce((a, b) => (b.yieldPerPlant > a.yieldPerPlant ? b : a));
+  const worst = h.reduce((a, b) => (b.yieldPerPlant < a.yieldPerPlant ? b : a));
+
+  return `
+    <div style="margin-bottom:14px"><button class="small" id="btn-manual-history">➕ Añadir registro manual</button>
+      <button class="small danger" id="btn-clear-history">🗑 Vaciar historial</button></div>
+    <div class="grid cols-4">
+      <div class="stat ${totalProfit >= 0 ? "pos" : "neg"}"><div class="label">Ganancia total</div><div class="value">${fmtMoney(totalProfit)}</div></div>
+      <div class="stat"><div class="label">Semillas producidas</div><div class="value small">${fmtNum(totalSeedsProduced)}</div></div>
+      <div class="stat"><div class="label">Semillas consumidas</div><div class="value small">${fmtNum(totalSeedsConsumed)}</div></div>
+      <div class="stat"><div class="label">ROI promedio</div><div class="value small">${fmtPct(avgRoi)}</div></div>
+    </div>
+    <div class="grid cols-2" style="margin-top:14px">
+      <div class="card accent-green" style="margin-bottom:0"><h3>🏆 Mejor cosecha</h3><p>${best.berryName} — ${fmtNum(best.yieldPerPlant, 2)} bayas/planta (${fmtDateTime(new Date(best.date))})</p></div>
+      <div class="card accent-red" style="margin-bottom:0"><h3>📉 Peor cosecha</h3><p>${worst.berryName} — ${fmtNum(worst.yieldPerPlant, 2)} bayas/planta (${fmtDateTime(new Date(worst.date))})</p></div>
+    </div>
+    <div class="card"><h3>Rendimiento promedio global</h3><p class="mono" style="font-size:1.4rem">${fmtNum(avgYield, 2)} bayas/planta</p></div>
+
+    <div class="grid cols-2">
+      <div class="card"><h3>Rendimiento por cosecha</h3><canvas class="chart" id="chart-yield"></canvas></div>
+      <div class="card"><h3>Ganancia por cosecha</h3><canvas class="chart" id="chart-profit"></canvas></div>
+      <div class="card"><h3>Semillas recuperadas vs usadas</h3><canvas class="chart" id="chart-seeds"></canvas></div>
+      <div class="card"><h3>Costo vs Ingresos</h3><canvas class="chart" id="chart-costrev"></canvas></div>
+    </div>
+    <div class="card"><h3>Ganancia por hora (por cosecha)</h3><canvas class="chart" id="chart-perhour"></canvas></div>
+
+    <div class="card">
+      <h2>Registros</h2>
+      <div class="scroll-x"><table>
+        <thead><tr><th>Fecha</th><th>Baya</th><th class="num">Plantas</th><th class="num">Cosecha</th><th class="num">Rend/planta</th><th class="num">Ganancia</th><th class="num">Balance semillas</th><th></th></tr></thead>
+        <tbody>${h.map((r) => `
+          <tr>
+            <td>${fmtDateTime(new Date(r.date))}</td>
+            <td>${r.berryName}</td>
+            <td class="num">${r.plants}</td>
+            <td class="num">${fmtNum(r.berriesObtained)}</td>
+            <td class="num">${fmtNum(r.yieldPerPlant, 2)}</td>
+            <td class="num" style="color:${r.profit >= 0 ? "var(--green)" : "var(--red)"}">${fmtMoney(r.profit)}</td>
+            <td class="num">${fmtNum(r.seedBalance)}</td>
+            <td><button class="ghost small" data-del-history="${r.id}">🗑</button></td>
+          </tr>`).join("")}
+        </tbody>
+      </table></div>
+    </div>
+  `;
+}
+
+function afterRenderHistorial() {
+  const h = STATE.history.slice().sort((a, b) => new Date(a.date) - new Date(b.date));
+  const btnManual = document.getElementById("btn-manual-history");
+  if (btnManual) btnManual.addEventListener("click", openManualHistoryModal);
+  const btnClear = document.getElementById("btn-clear-history");
+  if (btnClear) btnClear.addEventListener("click", () => { if (confirm("¿Vaciar todo el historial?")) { STATE.history = []; saveHistory(); renderTab("historial"); } });
+  document.getElementById("content").querySelectorAll("[data-del-history]").forEach((btn) => btn.addEventListener("click", () => {
+    STATE.history = STATE.history.filter((x) => x.id !== btn.dataset.delHistory);
+    saveHistory();
+    renderTab("historial");
+  }));
+  if (h.length === 0) return;
+
+  const labels = h.map((r) => new Date(r.date).toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" }));
+  drawBarChart(document.getElementById("chart-yield"), labels, h.map((r) => r.yieldPerPlant), { color: "#74c765" });
+  drawBarChart(document.getElementById("chart-profit"), labels, h.map((r) => r.profit), { color: "#55a8d6", zeroLine: true });
+  drawGroupedBarChart(document.getElementById("chart-seeds"), labels, [
+    { name: "Recuperadas", values: h.map((r) => r.seedsRecovered), color: "#74c765" },
+    { name: "Usadas", values: h.map((r) => r.seedsUsed), color: "#e2604f" },
+  ]);
+  drawGroupedBarChart(document.getElementById("chart-costrev"), labels, [
+    { name: "Costo", values: h.map((r) => r.cost), color: "#e2604f" },
+    { name: "Ingreso", values: h.map((r) => r.revenue), color: "#74c765" },
+  ]);
+  drawBarChart(document.getElementById("chart-perhour"), labels, h.map((r) => {
+    const berry = getBerry(r.berryId);
+    return berry ? r.profit / berry.growth : 0;
+  }), { color: "#e3a53d", zeroLine: true });
+}
+
+function openManualHistoryModal() {
+  const html = `
+    <div class="field"><label>Baya</label><select id="mh-berry">${BERRIES.map((b) => `<option value="${b.id}">${b.nameEn}</option>`).join("")}</select></div>
+    <div class="grid cols-2">
+      <div class="field"><label>Plantas</label><input type="number" id="mh-plants" value="10"/></div>
+      <div class="field"><label>Semillas usadas</label><input type="number" id="mh-seedsused" value="30"/></div>
+      <div class="field"><label>Bayas obtenidas</label><input type="number" id="mh-obtained" value="50"/></div>
+      <div class="field"><label>Semillas recuperadas</label><input type="number" id="mh-seedsrec" value="50"/></div>
+      <div class="field"><label>Herramientas usadas</label><input type="number" id="mh-tools" value="50"/></div>
+      <div class="field"><label>Costo total</label><input type="number" id="mh-cost" value="0"/></div>
+      <div class="field"><label>Ingreso total</label><input type="number" id="mh-revenue" value="0"/></div>
+    </div>
+    <button class="primary" id="mh-save">Guardar registro</button>
+  `;
+  showModal("Registro manual de cosecha", html);
+  document.getElementById("mh-save").addEventListener("click", () => {
+    const berry = getBerry(document.getElementById("mh-berry").value);
+    const plants = parseFloat(document.getElementById("mh-plants").value) || 1;
+    const obtained = parseFloat(document.getElementById("mh-obtained").value) || 0;
+    const cost = parseFloat(document.getElementById("mh-cost").value) || 0;
+    const revenue = parseFloat(document.getElementById("mh-revenue").value) || 0;
+    const seedsUsed = parseFloat(document.getElementById("mh-seedsused").value) || 0;
+    const seedsRecovered = parseFloat(document.getElementById("mh-seedsrec").value) || 0;
+    STATE.history.push({
+      id: uid(), date: new Date().toISOString(), berryId: berry.id, berryName: berry.nameEn,
+      plants, seedsUsed, berriesObtained: obtained, seedsRecovered,
+      toolsUsed: parseFloat(document.getElementById("mh-tools").value) || 0,
+      cost, revenue, profit: revenue - cost, yieldPerPlant: obtained / plants, seedBalance: seedsRecovered - seedsUsed,
+    });
+    saveHistory();
+    closeModal();
+    renderTab("historial");
+    toast("Registro añadido ✅");
+  });
+}
+
+/* ---------------------------------------------------------------------
+   10. GRÁFICAS EN CANVAS (sin librerías externas)
+   --------------------------------------------------------------------- */
+function setupCanvas(canvas) {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  return { ctx, w: rect.width, h: rect.height };
+}
+
+function drawBarChart(canvas, labels, values, opts = {}) {
+  if (!canvas) return;
+  const { ctx, w, h } = setupCanvas(canvas);
+  ctx.clearRect(0, 0, w, h);
+  const pad = { l: 40, r: 12, t: 12, b: 24 };
+  const plotW = w - pad.l - pad.r;
+  const plotH = h - pad.t - pad.b;
+  const max = Math.max(...values, 0);
+  const min = Math.min(...values, 0);
+  const range = max - min || 1;
+  const zeroY = pad.t + plotH - ((0 - min) / range) * plotH;
+
+  ctx.strokeStyle = "#262e22";
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, pad.t + plotH); ctx.lineTo(pad.l + plotW, pad.t + plotH); ctx.stroke();
+  if (opts.zeroLine && min < 0) {
+    ctx.strokeStyle = "#3a4433";
+    ctx.beginPath(); ctx.moveTo(pad.l, zeroY); ctx.lineTo(pad.l + plotW, zeroY); ctx.stroke();
+  }
+
+  ctx.fillStyle = "#667060";
+  ctx.font = "10px IBM Plex Mono, monospace";
+  ctx.textAlign = "right";
+  ctx.fillText(fmtNum(max, 0), pad.l - 6, pad.t + 8);
+  ctx.fillText(fmtNum(min, 0), pad.l - 6, pad.t + plotH);
+
+  const barW = Math.min(34, (plotW / values.length) * 0.6);
+  const step = plotW / values.length;
+  values.forEach((v, i) => {
+    const x = pad.l + step * i + step / 2 - barW / 2;
+    const barH = (Math.abs(v) / range) * plotH;
+    const y = v >= 0 ? zeroY - barH : zeroY;
+    ctx.fillStyle = opts.color || "#74c765";
+    ctx.fillRect(x, y, barW, Math.max(1, barH));
+  });
+
+  ctx.fillStyle = "#9caa93";
+  ctx.font = "9px system-ui";
+  ctx.textAlign = "center";
+  const skip = Math.ceil(labels.length / (plotW / 40));
+  labels.forEach((l, i) => {
+    if (i % skip !== 0 && i !== labels.length - 1) return;
+    ctx.fillText(l, pad.l + step * i + step / 2, h - 6);
+  });
+}
+
+function drawGroupedBarChart(canvas, labels, series) {
+  if (!canvas) return;
+  const { ctx, w, h } = setupCanvas(canvas);
+  ctx.clearRect(0, 0, w, h);
+  const pad = { l: 44, r: 12, t: 18, b: 24 };
+  const plotW = w - pad.l - pad.r;
+  const plotH = h - pad.t - pad.b;
+  const allValues = series.flatMap((s) => s.values);
+  const max = Math.max(...allValues, 0);
+
+  ctx.strokeStyle = "#262e22";
+  ctx.beginPath(); ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, pad.t + plotH); ctx.lineTo(pad.l + plotW, pad.t + plotH); ctx.stroke();
+  ctx.fillStyle = "#667060"; ctx.font = "10px IBM Plex Mono, monospace"; ctx.textAlign = "right";
+  ctx.fillText(fmtNum(max, 0), pad.l - 6, pad.t + 8);
+  ctx.fillText("0", pad.l - 6, pad.t + plotH);
+
+  const step = plotW / labels.length;
+  const groupW = Math.min(38, step * 0.7);
+  const barW = groupW / series.length;
+  labels.forEach((l, i) => {
+    series.forEach((s, si) => {
+      const v = s.values[i];
+      const barH = (v / (max || 1)) * plotH;
+      const x = pad.l + step * i + step / 2 - groupW / 2 + si * barW;
+      ctx.fillStyle = s.color;
+      ctx.fillRect(x, pad.t + plotH - barH, barW - 2, Math.max(1, barH));
+    });
+  });
+  // leyenda
+  let lx = pad.l;
+  series.forEach((s) => {
+    ctx.fillStyle = s.color; ctx.fillRect(lx, 2, 8, 8);
+    ctx.fillStyle = "#9caa93"; ctx.textAlign = "left"; ctx.font = "10px system-ui";
+    ctx.fillText(s.name, lx + 11, 10);
+    lx += ctx.measureText(s.name).width + 34;
+  });
+  ctx.fillStyle = "#9caa93"; ctx.font = "9px system-ui"; ctx.textAlign = "center";
+  const skip = Math.ceil(labels.length / (plotW / 40));
+  labels.forEach((l, i) => { if (i % skip !== 0 && i !== labels.length - 1) return; ctx.fillText(l, pad.l + step * i + step / 2, h - 6); });
+}
+
+/* ---------------------------------------------------------------------
+   11. TAB: BASE DE DATOS (editable)
+   --------------------------------------------------------------------- */
+function renderBaseDatos() {
+  return `
+    <div class="notice warn">
+      Aquí puedes corregir cualquier valor si PokeMMO cambia su mecánica de bayas.
+      Los cambios se guardan localmente y se usan en toda la aplicación (marcados como "editado").
+    </div>
+
+    <div class="card">
+      <h2>Constantes globales de riego</h2>
+      <p class="muted" style="font-size:0.82rem">Confirmado por la comunidad para bayas de 16h/20h. Para otras duraciones se extrapola con estas mismas constantes.</p>
+      <div class="grid cols-4">
+        <div class="field"><label>Ventana inicial (h) — 2 gotas</label><input type="number" step="0.5" id="wc-initial" value="${getWateringConstants().initial}"/></div>
+        <div class="field"><label>Ventana tras regar (h) — 5 gotas</label><input type="number" step="0.5" id="wc-post" value="${getWateringConstants().post}"/></div>
+        <div class="field"><label>Riego más temprano recomendado (h)</label><input type="number" step="0.5" id="wc-earliest" value="${getWateringConstants().earliest}"/></div>
+        <div class="field"><label>Margen de seguridad (h)</label><input type="number" step="0.5" id="wc-margin" value="${getWateringConstants().margin}"/></div>
+      </div>
+      <button class="small" id="wc-reset">↺ Restaurar valores confirmados</button>
+    </div>
+
+    <div class="card">
+      <h2>Precios y asunciones por defecto</h2>
+      <div class="grid cols-3">
+        <div class="field"><label>Precio Harvesting Tool</label><input type="number" id="db-toolprice" value="${STATE.config.toolPrice}"/></div>
+        <div class="field"><label>Reventa NPC Harvesting Tool</label><input type="number" id="db-toolsell" value="${STATE.config.toolSell}"/></div>
+        <div class="field"><label>Semillas por extracción (asunción)</label><input type="number" step="0.1" id="db-seedsext" value="${STATE.config.seedsPerExtraction}"/></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Bayas — crecimiento y rendimiento</h2>
+      <div class="scroll-x"><table>
+        <thead><tr><th>Baya</th><th class="num">Crecimiento (h)</th><th class="num">Rend. mín</th><th class="num">Rend. máx</th><th></th></tr></thead>
+        <tbody>
+        ${BERRIES.map((b) => {
+          const cur = getBerry(b.id);
+          const edited = STATE.overrides[b.id];
+          return `<tr>
+            <td>${b.nameEn}${edited ? ' <span class="tag amber">editado</span>' : ""}</td>
+            <td class="num"><input type="number" style="width:70px;text-align:right" data-db-berry="${b.id}" data-db-field="growth" value="${cur.growth}"/></td>
+            <td class="num"><input type="number" style="width:60px;text-align:right" data-db-berry="${b.id}" data-db-field="yieldMin" value="${cur.yieldMin}"/></td>
+            <td class="num"><input type="number" style="width:60px;text-align:right" data-db-berry="${b.id}" data-db-field="yieldMax" value="${cur.yieldMax}"/></td>
+            <td>${edited ? `<button class="ghost small" data-db-reset="${b.id}">↺</button>` : ""}</td>
+          </tr>`;
+        }).join("")}
+        </tbody>
+      </table></div>
+    </div>
+  `;
+}
+
+function afterRenderBaseDatos() {
+  const c = document.getElementById("content");
+  const bindWC = (id, field) => {
+    document.getElementById(id).addEventListener("input", (e) => {
+      STATE.wateringOverrides[field] = parseFloat(e.target.value) || 0;
+      saveWateringOverrides();
+    });
+  };
+  bindWC("wc-initial", "initial");
+  bindWC("wc-post", "post");
+  bindWC("wc-earliest", "earliest");
+  bindWC("wc-margin", "margin");
+  document.getElementById("wc-reset").addEventListener("click", () => { STATE.wateringOverrides = {}; saveWateringOverrides(); renderTab("basedatos"); toast("Restaurado ✅"); });
+
+  document.getElementById("db-toolprice").addEventListener("input", (e) => { STATE.config.toolPrice = parseFloat(e.target.value) || 0; saveConfig(); });
+  document.getElementById("db-toolsell").addEventListener("input", (e) => { STATE.config.toolSell = parseFloat(e.target.value) || 0; saveConfig(); });
+  document.getElementById("db-seedsext").addEventListener("input", (e) => { STATE.config.seedsPerExtraction = parseFloat(e.target.value) || 0; saveConfig(); });
+
+  c.querySelectorAll("[data-db-berry]").forEach((inp) => {
+    inp.addEventListener("input", () => {
+      const id = inp.dataset.dbBerry;
+      const field = inp.dataset.dbField;
+      if (!STATE.overrides[id]) STATE.overrides[id] = {};
+      STATE.overrides[id][field] = parseFloat(inp.value) || 0;
+      saveOverrides();
+    });
+  });
+  c.querySelectorAll("[data-db-reset]").forEach((btn) => {
+    btn.addEventListener("click", () => { delete STATE.overrides[btn.dataset.dbReset]; saveOverrides(); renderTab("basedatos"); });
+  });
+}
+
+/* ---------------------------------------------------------------------
+   12. TAB: FUENTES
+   --------------------------------------------------------------------- */
+function renderFuentes() {
+  return `
+    <div class="card">
+      <h2>Fuentes consultadas</h2>
+      <ul style="font-size:0.86rem;line-height:1.9">
+        <li><strong>PokeMMO Wiki (ShoutWiki)</strong> — páginas "Berry" y "Seed". Es la wiki enlazada como comunidad oficial del juego. Consultada el 08-09-2026 (última edición registrada en la página).</li>
+        <li><strong>PokeMMO Wiki (Fandom)</strong> — réplica/paralela de la anterior, usada para contrastar (páginas Berry, Berries, Seed, Seeds).</li>
+        <li><strong>Foro oficial de PokeMMO</strong> — hilo "The Berry Farming Guide" (Guide Tavern) y "[Berry Guide] Watering Guide", con pruebas de la comunidad sobre tiempos de riego.</li>
+        <li><strong>Herramienta comunitaria TreeSpoons</strong> (treespoons.org) — reproduce y cita explícitamente la guía de riego de "AvocadoSoju", con horarios probados para bayas de 16h y 20h.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Lo confirmado con alta confianza</h2>
+      <ul style="font-size:0.86rem;line-height:1.9">
+        <li>Vector de sabores, rendimiento (min–max) y horas de crecimiento de las 64 bayas (coincide en 3 fuentes independientes).</li>
+        <li>Regla de semillas: Plain = 1 punto, Very = 2 puntos, máximo 3 semillas por parcela.</li>
+        <li>Qué semillas puede devolver cada baya al extraerla (derivado de la tabla "Harvest from" de la página Seed).</li>
+        <li>Precio de la Harvesting Tool: $350 en tienda NPC, reventa $175.</li>
+        <li>Tiempo de marchitamiento: 8 horas para todas las bayas tras completar el crecimiento.</li>
+        <li>Mecánica de riego para bayas de 16h (1 riego) y 20h/Leppa (2 riegos): 2 gotas iniciales duran 7h, al regar sube a 5 gotas que duran 12h, nunca regar en 5 gotas (inundación = riesgo de muerte).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2 class="unconfirmed">Lo NO confirmado (usar con precaución)</h2>
+      <ul style="font-size:0.86rem;line-height:1.9">
+        <li>Probabilidad exacta de obtener semilla Plain vs Very al extraer una baya. El wiki solo dice que existe una probabilidad, sin dar el número. La app usa una asunción editable ("semillas por extracción") en vez de inventar un porcentaje.</li>
+        <li>El horario de riego detallado para bayas con crecimiento distinto de 16h/20h (42h, 44h, 67h). Se ofrece un modelo extrapolado marcado explícitamente como estimado — ajústalo en "Base de datos" si tienes datos propios verificados.</li>
+        <li>Precios de mercado (GTL) de bayas y semillas: cambian constantemente y deben introducirse manualmente.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Caso de prueba verificado</h2>
+      <p style="font-size:0.86rem">72 parcelas de Baya Pecha, 3 semillas normales por parcela (216 semillas iniciales), 318 bayas cosechadas, 1 semilla por extracción (asunción), herramienta a 350:</p>
+      <ul style="font-size:0.86rem;line-height:1.8">
+        <li>Semillas recuperadas: 318 × 1 = <strong>318</strong></li>
+        <li>Balance de semillas: 318 − 216 = <strong>+102</strong></li>
+        <li>Costo de extracción: 318 × 350 = <strong>111.300</strong></li>
+        <li>Rendimiento por planta: 318 / 72 = <strong>4.42</strong> bayas/planta</li>
+      </ul>
+      <p class="muted" style="font-size:0.78rem">Verificado automáticamente en <span class="mono">tests.js</span> (incluido en la entrega).</p>
+    </div>
+  `;
+}
+
+/* ---------------------------------------------------------------------
+   13. MODAL GENÉRICO
+   --------------------------------------------------------------------- */
+function showModal(title, bodyHtml) {
+  let root = document.getElementById("modal-root");
+  if (!root) {
+    root = document.createElement("div");
+    root.id = "modal-root";
+    document.body.appendChild(root);
+  }
+  root.innerHTML = `
+    <div class="modal-backdrop" id="modal-backdrop">
+      <div class="modal">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h2>${title}</h2>
+          <button class="ghost small" id="modal-close">✕</button>
+        </div>
+        ${bodyHtml}
+      </div>
+    </div>
+  `;
+  document.getElementById("modal-close").addEventListener("click", closeModal);
+  document.getElementById("modal-backdrop").addEventListener("click", (e) => { if (e.target.id === "modal-backdrop") closeModal(); });
+}
+function closeModal() {
+  const root = document.getElementById("modal-root");
+  if (root) root.innerHTML = "";
+}
+
+/* ---------------------------------------------------------------------
+   14. INIT
+   --------------------------------------------------------------------- */
+function initApp() {
+  if (!STATE.config.seedPrices) STATE.config.seedPrices = {};
+  if (!STATE.config.seedSellPrices) STATE.config.seedSellPrices = {};
+  if (!STATE.config.berrySellPrices) STATE.config.berrySellPrices = {};
+  renderShell();
+  setActiveTab("calculadora");
+}
+document.addEventListener("DOMContentLoaded", initApp);
+
+// Exposición opcional para depuración/consola del navegador y pruebas automatizadas.
+if (typeof window !== "undefined") {
+  window.STATE = STATE;
+}
+
+</script>
+</body>
+</html>
